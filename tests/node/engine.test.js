@@ -36,12 +36,15 @@ test( 'ranges follow the displayed value and may depend on an input', () => {
 		calculator.getVariablesForTest( { qt: qt, hr: 60, female: female } )
 	).qtc.range;
 
-	assert.equal( range( 349, 0 ), 0 );
-	assert.equal( range( 350, 0 ), 1 );
-	assert.equal( range( 349.6, 0 ), 1 );
-	assert.equal( range( 440, 0 ), 1 );
+	assert.equal( range( 390, 0 ), 0 );
+	assert.equal( range( 391, 0 ), 1 );
+	assert.equal( range( 390.4, 0 ), 0 );
+	assert.equal( range( 449, 0 ), 1 );
 	assert.equal( range( 450, 0 ), 2 );
 	assert.equal( range( 450, 1 ), 1 );
+	assert.equal( range( 460, 1 ), 2 );
+	assert.equal( range( 499, 1 ), 2 );
+	assert.equal( range( 500, 1 ), 3 );
 	assert.equal( range( 501, 1 ), 3 );
 } );
 

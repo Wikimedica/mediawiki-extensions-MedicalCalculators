@@ -5,7 +5,7 @@
 		"fr": "Règle PECARN pour le traumatisme crânien de l'enfant"
 	},
 	"description": {
-		"fr": "Aide à décider d'une TDM cérébrale après un traumatisme crânien mineur (GCS de 14 ou 15) survenu depuis moins de 24 heures."
+		"fr": "Aide à décider d'une TDM cérébrale après un traumatisme crânien mineur (GCS de 14 ou 15) survenu depuis moins de 24 heures chez un enfant de moins de 18 ans. Ne s'applique pas si un traumatisme non accidentel est soupçonné."
 	},
 	"inputs": [
 		{
@@ -33,7 +33,7 @@
 			"name": "gcs_ams",
 			"type": "boolean",
 			"label": {
-				"fr": "GCS de 14 ou autre signe d'altération de l'état mental"
+				"fr": "GCS de 14 ou autre signe d'altération de l'état mental (agitation, somnolence, questions répétitives, réponse verbale lente)"
 			},
 			"points": 1
 		},
@@ -42,6 +42,9 @@
 			"type": "boolean",
 			"label": {
 				"fr": "Mécanisme sévère du traumatisme"
+			},
+			"help": {
+				"fr": "Accident de la route avec éjection, décès d'un passager ou capotage ; piéton ou cycliste sans casque heurté par un véhicule motorisé ; chute de plus de 0,9 m avant 2 ans ou de plus de 1,5 m à partir de 2 ans ; tête heurtée par un objet à forte cinétique."
 			},
 			"points": 1
 		},
@@ -143,7 +146,7 @@
 				{
 					"when": "(age == 1 and (hematoma or loc5 or mechanism or not_normal)) or (age == 2 and (loc or vomiting or mechanism or headache))",
 					"label": {
-						"fr": "Observation ou TDM selon le jugement clinique (risque d'environ 0,9 %)"
+						"fr": "Observation ou TDM selon le jugement clinique ; l'observation est à privilégier si le signe est isolé (risque d'environ 0,9 %)"
 					},
 					"level": "warning"
 				},

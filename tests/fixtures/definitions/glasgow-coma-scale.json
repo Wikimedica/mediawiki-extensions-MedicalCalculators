@@ -4,6 +4,9 @@
 	"title": {
 		"fr": "Échelle de coma de Glasgow"
 	},
+	"description": {
+		"fr": "Les seuils de gravité sont ceux du traumatisme craniocérébral."
+	},
 	"inputs": [
 		{
 			"name": "eye",
@@ -92,13 +95,13 @@
 				},
 				{
 					"label": {
-						"fr": "Extension"
+						"fr": "Extension (décérébration)"
 					},
 					"points": 2
 				},
 				{
 					"label": {
-						"fr": "Flexion anormale"
+						"fr": "Flexion anormale (décortication)"
 					},
 					"points": 3
 				},
@@ -134,20 +137,20 @@
 				{
 					"max": 8,
 					"label": {
-						"fr": "Atteinte grave"
+						"fr": "Traumatisme craniocérébral grave"
 					},
 					"level": "danger"
 				},
 				{
 					"max": 12,
 					"label": {
-						"fr": "Atteinte modérée"
+						"fr": "Traumatisme craniocérébral modéré"
 					},
 					"level": "warning"
 				},
 				{
 					"label": {
-						"fr": "Atteinte légère"
+						"fr": "Traumatisme craniocérébral léger"
 					}
 				}
 			]

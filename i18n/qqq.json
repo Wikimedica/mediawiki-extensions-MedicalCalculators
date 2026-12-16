@@ -40,6 +40,7 @@
 	"medicalcalculators-error-empty-list": "Error in a calculator definition.\n* $1 - name of the list (inputs, outputs, tests)",
 	"medicalcalculators-error-id": "Error in a calculator definition.\n* $1 - the identifier",
 	"medicalcalculators-error-duplicate-id": "Error in a calculator definition.\n* $1 - the identifier",
+	"medicalcalculators-error-id-taken": "Error in a calculator definition.\n* $1 - the identifier\n* $2 - title of the other page that defines a calculator with this identifier",
 	"medicalcalculators-error-name": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)\n* $2 - name of the property, or the offending value",
 	"medicalcalculators-error-duplicate-name": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)\n* $2 - name of the property, or the offending value",
 	"medicalcalculators-error-text-language": "Error in a calculator definition.\n* $1 - place in the definition (for example input2)\n* $2 - name of the property\n* $3 - language code",

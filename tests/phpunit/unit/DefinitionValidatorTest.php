@@ -122,9 +122,9 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		yield 'unknown variable in a formula' => [ $set( [ 'outputs', 0, 'formula' ], 'qt / rr' ), 'unknown-variable' ];
 		yield 'formula using its own output' => [ $set( [ 'outputs', 0, 'formula' ], 'qtc + 1' ), 'unknown-variable' ];
 		yield 'too many decimals' => [ $set( [ 'outputs', 0, 'decimals' ], 11 ), 'invalid' ];
-		yield 'range with two bounds' => [ $set( [ 'outputs', 0, 'ranges', 0, 'max' ], 300 ), 'range-bounds' ];
-		yield 'unbounded range before the last' => [ $set( [ 'outputs', 0, 'ranges', 0, 'below' ], null ), 'range-unbounded' ];
-		yield 'unknown variable in a bound' => [ $set( [ 'outputs', 0, 'ranges', 1, 'max' ], 'if(male, 440, 460)' ), 'unknown-variable' ];
+		yield 'range with two bounds' => [ $set( [ 'outputs', 0, 'ranges', 0, 'below' ], 300 ), 'range-bounds' ];
+		yield 'unbounded range before the last' => [ $set( [ 'outputs', 0, 'ranges', 0, 'max' ], null ), 'range-unbounded' ];
+		yield 'unknown variable in a bound' => [ $set( [ 'outputs', 0, 'ranges', 1, 'below' ], 'if(male, 450, 460)' ), 'unknown-variable' ];
 		yield 'unknown range level' => [ $set( [ 'outputs', 0, 'ranges', 0, 'level' ], 'red' ), 'invalid' ];
 		yield 'hidden only output' => [ $set( [ 'outputs', 0, 'hidden' ], true ), 'no-visible-output' ];
 		yield 'test on an unknown input' => [ $set( [ 'tests', 0, 'inputs', 'rr' ], 1 ), 'test-input' ];
@@ -177,12 +177,15 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 			return $calculator->compute( $variables )['qtc']['range'];
 		};
 
-		$this->assertSame( 0, $range( 349, 0 ), 'Below 350 is short' );
-		$this->assertSame( 1, $range( 350, 0 ), '"below" excludes its bound' );
-		$this->assertSame( 1, $range( 349.6, 0 ), 'Displayed as 350, so interpreted as 350' );
-		$this->assertSame( 1, $range( 440, 0 ), '"max" includes its bound' );
-		$this->assertSame( 2, $range( 450, 0 ), 'Prolonged for a man' );
+		$this->assertSame( 0, $range( 390, 0 ), '"max" includes its bound' );
+		$this->assertSame( 1, $range( 391, 0 ), 'Above 390 is no longer short' );
+		$this->assertSame( 0, $range( 390.4, 0 ), 'Displayed as 390, so interpreted as 390' );
+		$this->assertSame( 1, $range( 449, 0 ), 'Normal for a man' );
+		$this->assertSame( 2, $range( 450, 0 ), '"below" excludes its bound: prolonged for a man' );
 		$this->assertSame( 1, $range( 450, 1 ), 'Normal for a woman' );
+		$this->assertSame( 2, $range( 460, 1 ), 'Prolonged for a woman' );
+		$this->assertSame( 2, $range( 499, 1 ) );
+		$this->assertSame( 3, $range( 500, 1 ) );
 		$this->assertSame( 3, $range( 501, 1 ) );
 	}
 

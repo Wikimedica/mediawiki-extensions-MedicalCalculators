@@ -9,7 +9,7 @@
 			"name": "dvt",
 			"type": "boolean",
 			"label": {
-				"fr": "Signes cliniques de thrombose veineuse profonde"
+				"fr": "Signes ou symptômes cliniques de thrombose veineuse profonde"
 			},
 			"points": 3
 		},
@@ -57,7 +57,7 @@
 			"name": "cancer",
 			"type": "boolean",
 			"label": {
-				"fr": "Cancer actif"
+				"fr": "Cancer (traité dans les 6 derniers mois ou en soins palliatifs)"
 			},
 			"points": 1
 		}

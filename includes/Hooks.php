@@ -14,6 +14,7 @@ use MediaWiki\Parser\PPFrame;
 use MediaWiki\Parser\PPTemplateFrame_Hash;
 use MediaWiki\Storage\Hook\MultiContentSaveHook;
 use MediaWiki\Title\Title;
+use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
  * Parser entry points of the extension, and the save-time check.
@@ -38,10 +39,14 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 	/** ParserOutput extension data: set when a calculator defined in the page is invalid. */
 	private const DATA_INVALID = 'medicalcalculators-invalid';
 
+	private CalculatorLookup $lookup;
+
 	public function __construct(
 		private readonly Config $config,
-		private readonly Language $contentLanguage
+		private readonly Language $contentLanguage,
+		private readonly IConnectionProvider $dbProvider
 	) {
+		$this->lookup = new CalculatorLookup( $dbProvider );
 	}
 
 	/** @inheritDoc */
@@ -143,7 +148,6 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 		$output = $parser->getOutput();
 		$output->addModuleStyles( [ 'ext.medicalCalculators.styles', 'mediawiki.codex.messagebox.styles' ] );
 		$output->addModules( [ 'ext.medicalCalculators' ] );
-		$parser->addTrackingCategory( 'medicalcalculators-tracking-category' );
 
 		// A calculator shown through transclusion belongs to the page it is
 		// written in: that page is where it gets fixed, and where saving is refused.
@@ -169,7 +173,21 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 					$errors[] = [ 'duplicate-id', $id ];
 				}
 				$output->appendExtensionData( self::DATA_LOCAL_IDS, $id );
+
+				// An identifier names one calculator on the whole wiki.
+				$pageId = $page !== null ? Title::newFromPageReference( $page )->getArticleID() : 0;
+				$otherPage = Title::newFromID( $this->lookup->getPageId( $id, $pageId ) ?? 0 );
+				if ( $otherPage !== null ) {
+					$errors[] = [ 'id-taken', $id, $otherPage->getPrefixedText() ];
+				}
 			}
+		}
+
+		if ( $isLocal && !$errors ) {
+			// What makes this page findable as the definition of the
+			// calculator: a page that merely transcludes it gets neither.
+			$output->setUnsortedPageProperty( CalculatorLookup::getPropertyName( $normalised['id'] ) );
+			$parser->addTrackingCategory( 'medicalcalculators-tracking-category' );
 		}
 
 		if ( $errors ) {

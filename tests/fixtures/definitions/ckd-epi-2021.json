@@ -31,7 +31,7 @@
 			},
 			"units": [
 				{
-					"code": "a"
+					"code": "ans"
 				}
 			],
 			"min": 18,
@@ -81,40 +81,40 @@
 				{
 					"below": 15,
 					"label": {
-						"fr": "G5 : insuffisance rénale terminale"
+						"fr": "G5 : insuffisance rénale"
 					},
 					"level": "danger"
 				},
 				{
 					"below": 30,
 					"label": {
-						"fr": "G4"
+						"fr": "G4 : DFG sévèrement diminué"
 					},
 					"level": "danger"
 				},
 				{
 					"below": 45,
 					"label": {
-						"fr": "G3b"
+						"fr": "G3b : DFG modérément à sévèrement diminué"
 					},
 					"level": "warning"
 				},
 				{
 					"below": 60,
 					"label": {
-						"fr": "G3a"
+						"fr": "G3a : DFG légèrement à modérément diminué"
 					},
 					"level": "warning"
 				},
 				{
 					"below": 90,
 					"label": {
-						"fr": "G2"
+						"fr": "G2 : DFG légèrement diminué"
 					}
 				},
 				{
 					"label": {
-						"fr": "G1"
+						"fr": "G1 : DFG normal ou élevé"
 					},
 					"level": "good"
 				}

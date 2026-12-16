@@ -17,7 +17,7 @@
 	"HookHandlers": {
 		"main": {
 			"class": "MediaWiki\\Extension\\MedicalCalculators\\Hooks",
-			"services": [ "MainConfig", "ContentLanguage" ]
+			"services": [ "MainConfig", "ContentLanguage", "ConnectionProvider" ]
 		}
 	},
 	"Hooks": {

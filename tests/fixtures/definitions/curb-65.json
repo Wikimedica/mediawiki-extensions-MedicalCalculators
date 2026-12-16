@@ -12,7 +12,7 @@
 			"name": "confusion",
 			"type": "boolean",
 			"label": {
-				"fr": "Confusion"
+				"fr": "Confusion nouvelle"
 			},
 			"points": 1
 		},
@@ -21,6 +21,9 @@
 			"type": "number",
 			"label": {
 				"fr": "Urée"
+			},
+			"help": {
+				"fr": "En mg/dL, entrer l'azote uréique sanguin (BUN)."
 			},
 			"units": [
 				{
@@ -119,13 +122,13 @@
 				{
 					"max": 2,
 					"label": {
-						"fr": "Risque modéré : hospitalisation à envisager"
+						"fr": "Risque modéré : courte hospitalisation ou traitement ambulatoire étroitement supervisé"
 					},
 					"level": "warning"
 				},
 				{
 					"label": {
-						"fr": "Pneumonie sévère : hospitalisation ; soins intensifs à envisager si le score est de 4 ou 5"
+						"fr": "Risque élevé : hospitalisation ; soins intensifs à envisager si le score est de 4 ou 5"
 					},
 					"level": "danger"
 				}

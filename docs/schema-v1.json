@@ -21,7 +21,7 @@
 			"description": "Identifier of the calculator, unique in the wiki and stable across page renames.",
 			"type": "string",
 			"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-			"maxLength": 64
+			"maxLength": 50
 		},
 		"title": {
 			"$ref": "#/$defs/text"

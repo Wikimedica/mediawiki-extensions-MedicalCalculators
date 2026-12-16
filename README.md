@@ -38,9 +38,9 @@ enclosing template was called with:
 | output1_formula = qt / sqrt(60 / hr)
 | output1_unit = ms
 | output1_decimals = 0
-| output1_range1_below = 350
+| output1_range1_max = 390
 | output1_range1_label_fr = QT court
-| output1_range2_max = if(female, 460, 440)
+| output1_range2_below = if(female, 460, 450)
 | output1_range2_label_fr = Normal
 | output1_range3_label_fr = QT prolongé
 | test1 = qt=400; hr=75 => qtc=447
@@ -146,16 +146,25 @@ extension's own border, background, margins and width are dropped.
 - Validation is strict: unknown parameters and properties are errors.
 - Every definition must embed at least one test (inputs → expected outputs).
 - A page that defines an invalid calculator (schema error, failing test,
-  duplicate identifier in the page) cannot be saved; disable with
+  identifier already used in the page or on another page) cannot be saved; disable with
   `$wgMedicalCalculatorsBlockInvalidSave = false`. Previewing shows the errors.
 - In the browser, a calculator runs its embedded tests before accepting any
   input and disables itself if they fail.
 - Values entered by readers never leave the browser.
 
+## Finding a calculator
+
+An identifier names one calculator on the whole wiki. Each calculator a page
+defines is recorded as a page property (`medcalc:<identifier>`), which
+MediaWiki keeps up to date by itself; `CalculatorLookup` finds the page from
+the identifier. A second page defining the same identifier gets an error and
+cannot be saved. The pages that define calculators are also in the tracking
+category; pages that merely transclude one get neither the property nor the
+category.
+
 ## Not there yet
 
-- Index of calculators by identifier (wiki-wide uniqueness) and the API
-  module serving the definition of the approved revision.
+- The API module serving the definition of the approved revision.
 - Structured references.
 - TemplateData for the wrapper template; visual editor support.
 - FHIR export.

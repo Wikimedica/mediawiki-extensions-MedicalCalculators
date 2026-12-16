@@ -52,7 +52,7 @@
 			"name": "surgery",
 			"type": "boolean",
 			"label": {
-				"fr": "Chirurgie ou traumatisme dans les 4 dernières semaines"
+				"fr": "Chirurgie ou traumatisme dans les 4 dernières semaines ayant nécessité une hospitalisation"
 			},
 			"points": 1
 		},
@@ -68,7 +68,7 @@
 			"name": "hormone",
 			"type": "boolean",
 			"label": {
-				"fr": "Prise d'œstrogènes"
+				"fr": "Prise d'hormones (contraceptifs oraux, hormonothérapie de remplacement, œstrogènes)"
 			},
 			"points": 1
 		}
@@ -84,13 +84,13 @@
 				{
 					"max": 0,
 					"label": {
-						"fr": "Embolie pulmonaire exclue"
+						"fr": "Règle négative : si la probabilité prétest est faible, aucun examen supplémentaire n'est nécessaire, pas même les D-dimères (risque résiduel inférieur à 2 %)"
 					},
 					"level": "good"
 				},
 				{
 					"label": {
-						"fr": "Règle non satisfaite : l'embolie pulmonaire n'est pas exclue"
+						"fr": "Règle positive : l'embolie pulmonaire n'est pas exclue"
 					},
 					"level": "warning"
 				}

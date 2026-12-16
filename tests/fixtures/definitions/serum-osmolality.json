@@ -42,6 +42,9 @@
 			"label": {
 				"fr": "Urée"
 			},
+			"help": {
+				"fr": "En mg/dL, entrer l'azote uréique sanguin (BUN)."
+			},
 			"units": [
 				{
 					"code": "mmol/L",
@@ -106,7 +109,7 @@
 				},
 				{
 					"label": {
-						"fr": "Trou osmolaire augmenté"
+						"fr": "Trou osmolaire augmenté : présence d'osmoles non mesurées (alcools toxiques, éthanol, mannitol)"
 					},
 					"level": "warning"
 				}

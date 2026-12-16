@@ -31,7 +31,8 @@ class DefinitionValidator {
 	private const DEFAULT_DECIMALS_FORMULA = 1;
 
 	private const ID_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
-	private const ID_MAX_LENGTH = 64;
+	/** The identifier must fit, with its prefix, in the name of a page property (60 bytes). */
+	private const ID_MAX_LENGTH = 50;
 
 	private const ROOT_KEYS = [ 'schema', 'id', 'title', 'description', 'notes', 'references', 'inputs', 'outputs', 'tests' ];
 	private const INPUT_KEYS = [
