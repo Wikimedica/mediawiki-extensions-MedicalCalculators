@@ -24,6 +24,10 @@ class ExpressionEvaluator {
 	/** Maximum number of decimals round() accepts. */
 	public const MAX_DECIMALS = 10;
 
+	/** Relative amount a value is raised by before it is rounded, see round(). */
+	private const NUDGE = 1e-12;
+	private const NUDGE_LIMIT = 1e9;
+
 	/**
 	 * @param array $node Syntax tree.
 	 * @param array<string,float|int|null|array> $variables A null value is a
@@ -80,10 +84,22 @@ class ExpressionEvaluator {
 	 *
 	 * Implemented by hand rather than with round() so that PHP and JavaScript
 	 * agree on every input.
+	 *
+	 * A value that sits on a tie only reaches it approximately: 1.005 is
+	 * stored as 1.00499999999999989, and ln(), exp() and ^ differ in their
+	 * last bit between PHP and browsers, so that exp(ln(6.5)) is just below
+	 * 6.5 in one and just above in the other. The value is therefore nudged
+	 * up by one part in 10^12 before rounding, which is far more than those
+	 * errors and far less than anything a calculator displays. Past 10^9
+	 * the nudge would no longer be negligible, and is left out.
 	 */
 	public static function round( float $value, int $decimals = 0 ): float {
 		$factor = 10.0 ** $decimals;
-		$rounded = floor( abs( $value ) * $factor + 0.5 ) / $factor;
+		$scaled = abs( $value ) * $factor;
+		if ( $scaled < self::NUDGE_LIMIT ) {
+			$scaled += $scaled * self::NUDGE;
+		}
+		$rounded = floor( $scaled + 0.5 ) / $factor;
 		if ( $rounded == 0 ) {
 			// Avoid a negative zero.
 			return 0.0;

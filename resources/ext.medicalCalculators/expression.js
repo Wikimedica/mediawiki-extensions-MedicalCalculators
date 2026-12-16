@@ -43,6 +43,10 @@ const KEYWORDS = [ 'and', 'or', 'not', 'true', 'false' ];
 
 const MAX_DECIMALS = 10;
 
+/** Relative amount a value is raised by before it is rounded, see round(). */
+const NUDGE = 1e-12;
+const NUDGE_LIMIT = 1e9;
+
 const NUMBER_PATTERN = /(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 const NAME_PATTERN = /[A-Za-z_][A-Za-z0-9_]*/y;
 
@@ -297,7 +301,13 @@ function parse( expression ) {
  */
 function round( value, decimals = 0 ) {
 	const factor = Math.pow( 10, decimals );
-	const rounded = Math.floor( Math.abs( value ) * factor + 0.5 ) / factor;
+	let scaled = Math.abs( value ) * factor;
+	// Absorbs the error of a value that only approximately sits on a tie;
+	// see ExpressionEvaluator::round().
+	if ( scaled < NUDGE_LIMIT ) {
+		scaled += scaled * NUDGE;
+	}
+	const rounded = Math.floor( scaled + 0.5 ) / factor;
 	if ( rounded === 0 ) {
 		// Avoid a negative zero.
 		return 0;
