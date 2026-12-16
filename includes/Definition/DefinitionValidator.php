@@ -706,8 +706,8 @@ class DefinitionValidator {
 
 	private static function describe( $value ): string {
 		if ( is_float( $value ) || is_int( $value ) ) {
-			// Shortest representation that round-trips: 447 rather than 447.0.
-			return (string)json_encode( $value + 0 == (int)$value ? (int)$value : $value );
+			// 447 rather than 447.0, and 93.3 whatever the precision PHP is configured with.
+			return rtrim( rtrim( number_format( (float)$value, 10, '.', '' ), '0' ), '.' );
 		}
 		return is_scalar( $value ) ? (string)$value : gettype( $value );
 	}

@@ -76,8 +76,8 @@ Both forms produce the same structure, described by `docs/schema-v1.json`;
 `tests/fixtures/definitions/` has complete examples.
 
 To show a calculator on another page, transclude it from the page that
-defines it (`<onlyinclude>`, labeled section transclusion). The copy links
-back to its origin and is not a second definition.
+defines it (`<onlyinclude>`, labeled section transclusion). The copy is
+not a second definition.
 
 ## How values are computed
 

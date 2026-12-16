@@ -10,7 +10,6 @@
 	"medicalcalculators-error-category": "Name of the tracking category for pages that display an invalid calculator.",
 	"medicalcalculators-error-category-desc": "Description of the tracking category on [[Special:TrackingCategories]].",
 	"medicalcalculators-nojs": "Shown in a calculator when JavaScript is disabled.",
-	"medicalcalculators-origin": "Shown under a calculator displayed through transclusion. Wikitext.\n* $1 - title of the page the calculator is written in",
 	"medicalcalculators-settings": "Label of the gear button of a calculator and title of the dialog it opens, where readers choose the units they prefer.",
 	"medicalcalculators-settings-help": "Explanation shown in the unit preferences dialog.",
 	"medicalcalculators-settings-close": "Label of the button closing the unit preferences dialog.\n{{Identical|Close}}",

@@ -6,6 +6,7 @@ use MediaWiki\Config\Config;
 use MediaWiki\Extension\MedicalCalculators\Definition\DefinitionValidator;
 use MediaWiki\Extension\MedicalCalculators\Definition\JsonReader;
 use MediaWiki\Extension\MedicalCalculators\Definition\ParameterMapper;
+use MediaWiki\Hook\ParserBeforeInternalParseHook;
 use MediaWiki\Hook\ParserFirstCallInitHook;
 use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
@@ -14,6 +15,7 @@ use MediaWiki\Parser\PPFrame;
 use MediaWiki\Parser\PPTemplateFrame_Hash;
 use MediaWiki\Storage\Hook\MultiContentSaveHook;
 use MediaWiki\Title\Title;
+use WeakMap;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
@@ -28,7 +30,7 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * - <medicalcalculator>{ JSON }</medicalcalculator>: the definition itself,
  *   for the rare tool flat parameters cannot express.
  */
-class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
+class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, MultiContentSaveHook {
 
 	/** ParserOutput extension data: ids of the calculators rendered so far. */
 	private const DATA_IDS = 'medicalcalculators-ids';
@@ -43,12 +45,52 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 
 	private CalculatorLookup $lookup;
 
+	/** @var WeakMap<\MediaWiki\Parser\ParserOutput,string> Wikitext of the page each parse is rendering. */
+	private WeakMap $sources;
+
 	public function __construct(
 		private readonly Config $config,
 		private readonly Language $contentLanguage,
 		private readonly IConnectionProvider $dbProvider
 	) {
 		$this->lookup = new CalculatorLookup( $dbProvider );
+		$this->sources = new WeakMap();
+	}
+
+	/**
+	 * Remember the wikitext of the page being parsed: the first text a parse
+	 * is given, before the fragments its extension tags parse in turn.
+	 *
+	 * @inheritDoc
+	 */
+	public function onParserBeforeInternalParse( $parser, &$text, $stripState ) {
+		$output = $parser->getOutput();
+		if ( !isset( $this->sources[$output] ) ) {
+			$this->sources[$output] = (string)$text;
+		}
+		return true;
+	}
+
+	/**
+	 * Whether a calculator is written in the page being parsed, as opposed
+	 * to shown there through transclusion.
+	 *
+	 * The frame tells a template-style transclusion apart. Functions that
+	 * transclude part of a page (labeled sections, sections by heading)
+	 * expand what they fetch as if it belonged to the page, so the page's
+	 * own wikitext has the last word: it must declare the identifier.
+	 */
+	private function isDefinedInPage( Parser $parser, ?Title $origin, string $id ): bool {
+		$page = $parser->getPage();
+		if ( $origin !== null && $page !== null && !$origin->isSamePageAs( $page ) ) {
+			return false;
+		}
+		$source = $this->sources[$parser->getOutput()] ?? null;
+		if ( $source === null ) {
+			return true;
+		}
+		$quoted = preg_quote( $id, '/' );
+		return (bool)preg_match( '/(?:\\bid\\s*=\\s*|"id"\\s*:\\s*")' . $quoted . '(?![a-z0-9-])/', $source );
 	}
 
 	/** @inheritDoc */
@@ -155,6 +197,9 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 		// written in: that page is where it gets fixed, and where saving is refused.
 		$page = $parser->getPage();
 		$isLocal = $origin === null || $page === null || $origin->isSamePageAs( $page );
+		if ( $isLocal && is_array( $definition ) && is_string( $definition['id'] ?? null ) ) {
+			$isLocal = $this->isDefinedInPage( $parser, $origin, $definition['id'] );
+		}
 
 		$code = $this->contentLanguage->getCode();
 		$normalised = null;
@@ -212,7 +257,7 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 			$this->config->get( 'MedicalCalculatorsDefaultUnitSystem' ),
 			$this->config->get( 'MedicalCalculatorsBoxClass' )
 		);
-		return $renderer->render( $parser, $frame, $normalised, $instance, $withAnchor, $isLocal ? null : $origin );
+		return $renderer->render( $parser, $frame, $normalised, $instance, $withAnchor );
 	}
 
 	/**

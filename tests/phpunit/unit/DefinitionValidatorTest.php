@@ -147,6 +147,13 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$this->assertContains( $expectedError, array_column( $errors, 0 ) );
 	}
 
+	public function testFailedTestReportsReadableNumbers() {
+		$definition = self::load( 'wells-pe' );
+		$definition['tests'][1]['expect']['wells'] = 4;
+		[ , $errors ] = $this->validate( $definition );
+		$this->assertSame( [ [ 'test-failed', '2', 'wells', '4', '4.5' ] ], $errors );
+	}
+
 	public function testNotAnObject() {
 		$this->assertSame( [ 'not-object' ], $this->errorCodes( 'qtc' ) );
 		$this->assertSame( [ 'not-object' ], $this->errorCodes( [ 1, 2 ] ) );

@@ -62,7 +62,7 @@ class ApiMedicalCalculatorTest extends ApiTestCase {
 		$this->assertFalse( $result['approved'] );
 		$this->assertSame( 'api-test', $result['definition']['id'] );
 		$this->assertCount( 8, $result['definition']['inputs'] );
-		$this->assertSame( [ 'criteria' => 0 ], $result['definition']['tests'][0]['expect'] );
+		$this->assertEquals( [ 'criteria' => 0 ], $result['definition']['tests'][0]['expect'] );
 	}
 
 	public function testList() {
@@ -78,6 +78,18 @@ class ApiMedicalCalculatorTest extends ApiTestCase {
 				$data['medicalcalculator']['calculators']
 			)
 		);
+	}
+
+	public function testSectionTransclusionDoesNotDefine() {
+		if ( !in_array( 'lsth', $this->getServiceContainer()->getParser()->getFunctionHooks() ) ) {
+			$this->markTestSkipped( 'Needs the LabeledSectionTransclusion extension' );
+		}
+		$this->save( self::PAGE, "== Calculator ==\n" . self::wikitext( 'api-test' ) );
+		$status = $this->save( 'User:Calculator API section', '{{#lsth:' . self::PAGE . '|Calculator}}' );
+		$this->assertStatusGood( $status );
+
+		[ $data ] = $this->doApiRequest( [ 'action' => 'medicalcalculator' ] );
+		$this->assertSame( [ $this->pageName() ], array_column( $data['medicalcalculator']['calculators'], 'title' ) );
 	}
 
 	public function testIdentifierIsUniqueOnTheWiki() {

@@ -5,7 +5,6 @@ namespace MediaWiki\Extension\MedicalCalculators;
 use MediaWiki\Html\Html;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\PPFrame;
-use MediaWiki\Title\Title;
 
 /**
  * Renders a validated calculator definition as an HTML form.
@@ -49,11 +48,10 @@ class Renderer {
 	 * @param int $instance Number of this calculator within the page, for unique ids.
 	 * @param bool $withAnchor Whether to give the calculator a linkable id;
 	 *   false when the same calculator is already present higher in the page.
-	 * @param Title|null $origin Page the calculator is transcluded from, if any.
 	 * @return string HTML
 	 */
 	public function render(
-		Parser $parser, PPFrame $frame, array $definition, int $instance, bool $withAnchor, ?Title $origin
+		Parser $parser, PPFrame $frame, array $definition, int $instance, bool $withAnchor
 	): string {
 		$this->parser = $parser;
 		$this->frame = $frame;
@@ -106,17 +104,6 @@ class Renderer {
 
 		if ( isset( $definition['notes'] ) ) {
 			$html .= $this->block( 'ext-medcalc-notes', $definition['notes'] );
-		}
-
-		if ( $origin !== null ) {
-			$html .= Html::rawElement(
-				'div',
-				[ 'class' => 'ext-medcalc-origin' ],
-				$parser->recursiveTagParse(
-					$parser->msg( 'medicalcalculators-origin', $origin->getPrefixedText() )->plain(),
-					$frame
-				)
-			);
 		}
 
 		if ( $this->hasUnitSystems( $definition ) ) {

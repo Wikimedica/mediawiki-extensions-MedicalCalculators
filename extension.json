@@ -26,6 +26,7 @@
 	},
 	"Hooks": {
 		"ParserFirstCallInit": "main",
+		"ParserBeforeInternalParse": "main",
 		"MultiContentSave": "main"
 	},
 	"APIModules": {
