@@ -73,5 +73,14 @@
 	"medicalcalculators-error-repeat-outside": "Error in a calculator definition. Do not translate the function names.\n* $1 - where\n* $2 - name of the variable",
 	"medicalcalculators-error-aggregate": "Error in a calculator definition.\n* $1 - where\n* $2 - name of the function",
 	"medicalcalculators-repeat-add": "Label of the button adding a row to a repeated group of inputs.",
-	"medicalcalculators-repeat-remove": "Accessible name and tooltip of the button (a cross) removing a row of a repeated group of inputs."
+	"medicalcalculators-repeat-remove": "Accessible name and tooltip of the button (a cross) removing a row of a repeated group of inputs.",
+	"medicalcalculators-error-table-duplicate": "Error in a calculator definition.\n* $1 - where (e.g. table2)\n* $2 - name of the table",
+	"medicalcalculators-error-table-columns": "Error in a calculator definition. Do not translate \"columns\".\n* $1 - where (e.g. table1)",
+	"medicalcalculators-error-table-rows": "Error in a calculator definition.\n* $1 - where (e.g. table1)",
+	"medicalcalculators-error-table-row": "Error in a calculator definition.\n* $1 - where (e.g. table1)\n* $2 - number of the row\n* $3 - number of columns of the table",
+	"medicalcalculators-error-table-order": "Error in a calculator definition.\n* $1 - where (e.g. table1)\n* $2 - number of the row\n* $3 - name of the first column",
+	"medicalcalculators-error-lookup-syntax": "Error in a calculator definition. Do not translate \"lookup\".\n* $1 - where (e.g. output1)",
+	"medicalcalculators-error-lookup-table": "Error in a calculator definition.\n* $1 - where (e.g. output1)\n* $2 - name of the table",
+	"medicalcalculators-error-lookup-column": "Error in a calculator definition.\n* $1 - where (e.g. output1)\n* $2 - name of the table\n* $3 - name of the column",
+	"medicalcalculators-error-param-table-row": "Error in the parameters of a calculator.\n* $1 - name of the parameter (e.g. table1_rows)\n* $2 - number of the line\n* $3 - text of the line"
 }

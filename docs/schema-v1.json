@@ -36,6 +36,14 @@
 			"description": "Sources of the whole calculator, as wikitext: <ref> tags holding citations.",
 			"$ref": "#/$defs/text"
 		},
+		"tables": {
+			"description": "Reference tables, consulted in expressions with lookup(table, column, key).",
+			"type": "array",
+			"maxItems": 20,
+			"items": {
+				"$ref": "#/$defs/table"
+			}
+		},
 		"inputs": {
 			"type": "array",
 			"minItems": 1,
@@ -400,7 +408,7 @@
 					"$ref": "#/$defs/codes"
 				},
 				"formula": {
-					"description": "Expression over the inputs and the preceding outputs. Without a formula the output is the sum of all boolean and choice inputs. The variable today is the day number of the current date; years(from, to), months(from, to) and date(year, month, day) work on day numbers.",
+					"description": "Expression over the inputs and the preceding outputs. Without a formula the output is the sum of all boolean and choice inputs. The variable today is the day number of the current date; years(from, to), months(from, to) and date(year, month, day) work on day numbers. lookup(table, column, key) reads a reference table; phi(z) is the standard normal distribution function.",
 					"type": "string"
 				},
 				"decimals": {
@@ -580,6 +588,43 @@
 								"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
 							}
 						]
+					}
+				}
+			}
+		},
+		"table": {
+			"description": "A table of numbers. Its first column is the key the table is consulted by: it grows strictly from one row to the next. lookup(table, column, key) gives the value of a column at a key, interpolated linearly between two rows; there is no value outside of the table.",
+			"type": "object",
+			"required": [
+				"name",
+				"columns",
+				"rows"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"columns": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 20,
+					"uniqueItems": true,
+					"items": {
+						"$ref": "#/$defs/name"
+					}
+				},
+				"rows": {
+					"type": "array",
+					"minItems": 2,
+					"maxItems": 2000,
+					"items": {
+						"type": "array",
+						"minItems": 2,
+						"maxItems": 20,
+						"items": {
+							"type": "number"
+						}
 					}
 				}
 			}

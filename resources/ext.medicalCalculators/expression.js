@@ -23,6 +23,8 @@ const FUNCTIONS = {
 	min: [ 1, null ],
 	max: [ 1, null ],
 	if: [ 3, 3 ],
+	phi: [ 1, 1 ],
+	lookup: [ 3, 3 ],
 	date: [ 3, 3 ],
 	years: [ 2, 2 ],
 	months: [ 2, 2 ],
@@ -525,7 +527,9 @@ function getVariables( node, names = new Set() ) {
 			getVariables( node[ 3 ], names );
 			break;
 		case 'call':
-			node[ 2 ].forEach( ( argument ) => getVariables( argument, names ) );
+			// A table and a column are named, not read.
+			( node[ 1 ] === 'lookup' ? node[ 2 ].slice( 2 ) : node[ 2 ] )
+				.forEach( ( argument ) => getVariables( argument, names ) );
 			break;
 	}
 	return Array.from( names );
@@ -579,6 +583,103 @@ function evaluateAggregate( name, argument, variables ) {
 	}
 }
 
+/**
+ * Key under which the tables of the definition travel with the variables:
+ * not a name a variable can have.
+ */
+const TABLES = '#tables';
+
+const has = ( object, key ) => Object.prototype.hasOwnProperty.call( object, key );
+
+/**
+ * lookup(table, column, key): the value of a column where the first column
+ * of the table equals the key, interpolated linearly between the two rows
+ * around it. There is no value outside of the table.
+ *
+ * @param {Array[]} args
+ * @param {Object} variables
+ * @return {number}
+ */
+function lookup( args, variables ) {
+	const table = args[ 0 ];
+	const column = args[ 1 ];
+	if ( table[ 0 ] !== 'var' || column[ 0 ] !== 'var' ) {
+		throw new ExpressionError( 'syntax', 'lookup() takes the name of a table and the name of a column' );
+	}
+	const tables = has( variables, TABLES ) ? variables[ TABLES ] : {};
+	const data = has( tables, table[ 1 ] ) ? tables[ table[ 1 ] ] : null;
+	if ( data === null || !has( data.columns, column[ 1 ] ) ) {
+		throw new ExpressionError(
+			'unknown-variable',
+			'unknown table or column "' + table[ 1 ] + '", "' + column[ 1 ] + '"'
+		);
+	}
+	const index = data.columns[ column[ 1 ] ];
+
+	const x = evaluate( args[ 2 ], variables );
+	const rows = data.rows;
+	let low = 0;
+	let high = rows.length - 1;
+	if ( x < rows[ low ][ 0 ] || x > rows[ high ][ 0 ] ) {
+		throw new ExpressionError( 'domain', 'value outside of the table' );
+	}
+	while ( high - low > 1 ) {
+		const middle = Math.floor( ( low + high ) / 2 );
+		if ( rows[ middle ][ 0 ] <= x ) {
+			low = middle;
+		} else {
+			high = middle;
+		}
+	}
+	if ( x === rows[ high ][ 0 ] ) {
+		return rows[ high ][ index ];
+	}
+	const from = rows[ low ];
+	const to = rows[ high ];
+	return from[ index ] + ( to[ index ] - from[ index ] ) * ( x - from[ 0 ] ) / ( to[ 0 ] - from[ 0 ] );
+}
+
+/**
+ * Cumulative distribution function of the standard normal distribution; see
+ * ExpressionEvaluator::phi().
+ *
+ * @param {number} x
+ * @return {number}
+ */
+function phi( x ) {
+	const a = Math.abs( x );
+	let tail;
+	if ( a > 37 ) {
+		tail = 0;
+	} else {
+		const exponential = Math.exp( -a * a / 2 );
+		if ( a < 7.07106781186547 ) {
+			let n = 3.52624965998911E-02 * a + 0.700383064443688;
+			n = n * a + 6.37396220353165;
+			n = n * a + 33.912866078383;
+			n = n * a + 112.079291497871;
+			n = n * a + 221.213596169931;
+			n = n * a + 220.206867912376;
+			let d = 8.83883476483184E-02 * a + 1.75566716318264;
+			d = d * a + 16.064177579207;
+			d = d * a + 86.7807322029461;
+			d = d * a + 296.564248779674;
+			d = d * a + 637.333633378831;
+			d = d * a + 793.826512519948;
+			d = d * a + 440.413735824752;
+			tail = exponential * n / d;
+		} else {
+			let d = a + 0.65;
+			d = a + 4 / d;
+			d = a + 3 / d;
+			d = a + 2 / d;
+			d = a + 1 / d;
+			tail = exponential / d / 2.506628274631;
+		}
+	}
+	return x > 0 ? 1 - tail : tail;
+}
+
 function evaluateCall( name, args, variables ) {
 	if ( name === 'if' ) {
 		return evaluate( args[ 0 ], variables ) !== 0 ?
@@ -588,6 +689,10 @@ function evaluateCall( name, args, variables ) {
 
 	if ( AGGREGATES.includes( name ) ) {
 		return evaluateAggregate( name, args[ 0 ], variables );
+	}
+
+	if ( name === 'lookup' ) {
+		return lookup( args, variables );
 	}
 
 	const values = args.map( ( argument ) => evaluate( argument, variables ) );
@@ -620,6 +725,8 @@ function evaluateCall( name, args, variables ) {
 			}
 			return round( x, decimals );
 		}
+		case 'phi':
+			return phi( x );
 		case 'date': {
 			if ( values.some( ( value ) => Math.floor( value ) !== value || Math.abs( value ) > 9999 ) ) {
 				throw new ExpressionError( 'domain', 'no such date' );
@@ -649,5 +756,5 @@ function evaluateCall( name, args, variables ) {
 }
 
 module.exports = {
-	ExpressionError, AGGREGATES, parse, evaluate, getVariables, round, dateToDays, daysToDate, parseDate
+	ExpressionError, AGGREGATES, TABLES, parse, evaluate, getVariables, round, dateToDays, daysToDate, parseDate
 };

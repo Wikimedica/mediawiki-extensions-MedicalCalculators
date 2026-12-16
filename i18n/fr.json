@@ -73,5 +73,14 @@
 	"medicalcalculators-error-repeat-outside": "$1 : « $2 » est une entrée répétée ; elle s'utilise seulement dans sum(), mean(), count(), smallest() ou largest().",
 	"medicalcalculators-error-aggregate": "$1 : $2() doit porter sur les entrées d'un seul groupe répété et ne peut pas contenir une autre fonction de ce type.",
 	"medicalcalculators-repeat-add": "Ajouter une ligne",
-	"medicalcalculators-repeat-remove": "Retirer"
+	"medicalcalculators-repeat-remove": "Retirer",
+	"medicalcalculators-error-table-duplicate": "$1 : le nom « $2 » est déjà celui d'un autre tableau.",
+	"medicalcalculators-error-table-columns": "$1 : « columns » doit nommer au moins deux colonnes, par des noms de variable distincts séparés par des points-virgules.",
+	"medicalcalculators-error-table-rows": "$1 : le tableau doit avoir au moins deux lignes.",
+	"medicalcalculators-error-table-row": "$1, ligne $2 : chaque ligne doit compter $3 nombres, un par colonne.",
+	"medicalcalculators-error-table-order": "$1, ligne $2 : la première colonne (« $3 ») doit augmenter d'une ligne à la suivante.",
+	"medicalcalculators-error-lookup-syntax": "$1 : lookup() s'écrit lookup(tableau, colonne, valeur), avec le nom du tableau et le nom de la colonne.",
+	"medicalcalculators-error-lookup-table": "$1 : aucun tableau ne s'appelle « $2 ».",
+	"medicalcalculators-error-lookup-column": "$1 : le tableau « $2 » n'a pas de colonne « $3 ».",
+	"medicalcalculators-error-param-table-row": "Paramètre « $1 », ligne $2 : « $3 » n'est pas une suite de nombres séparés par des points-virgules."
 }

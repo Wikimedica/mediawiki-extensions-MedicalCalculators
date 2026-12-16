@@ -28,6 +28,9 @@ namespace MediaWiki\Extension\MedicalCalculators\Definition;
  *   inputN_optionK_label, inputN_optionK_points
  *   inputN_loinc, inputN_snomed
  *
+ *   tableN_name, tableN_columns ("age; l; m; s"), tableN_rows (one row per line, values separated
+ *                                by semicolons): a reference table, consulted with lookup(table, column, key)
+ *
  *   outputN_name, outputN_label, outputN_formula, outputN_decimals, outputN_hidden, outputN_hide_value
  *   outputN_inline               the output is displayed on the line of the output before it
  *   outputN_unit, outputN_unit_system, outputN_unit_decimals
@@ -73,6 +76,7 @@ class ParameterMapper {
 		$this->errors = [];
 		$definition = [ 'schema' => self::SCHEMA_VERSION ];
 		$items = [ 'input' => [], 'output' => [] ];
+		$tables = [];
 		$tests = [];
 
 		foreach ( $parameters as $name => $value ) {
@@ -94,6 +98,9 @@ class ParameterMapper {
 				if ( $test !== null ) {
 					$tests[(int)$m[1]] = $test;
 				}
+			} elseif ( preg_match( '/^table([0-9]+)_(name|columns|rows)$/', $name, $m ) ) {
+				$tables[(int)$m[1]][$m[2]] = $m[2] === 'name' ? $value
+					: ( $m[2] === 'columns' ? self::split( $value ) : $this->parseRows( $name, $value ) );
 			} elseif ( preg_match( '/^(input|output)([0-9]+)_(.+)$/', $name, $m ) ) {
 				$item = &$items[$m[1]][(int)$m[2]];
 				$item ??= [];
@@ -112,8 +119,42 @@ class ParameterMapper {
 		$definition['inputs'] = array_map( [ $this, 'finishItem' ], self::toList( $items['input'] ) );
 		$definition['outputs'] = array_map( [ $this, 'finishItem' ], self::toList( $items['output'] ) );
 		$definition['tests'] = self::toList( $tests );
+		if ( $tables ) {
+			$definition['tables'] = self::toList( $tables );
+		}
 
 		return [ $definition, $this->errors ];
+	}
+
+	/**
+	 * @param string $text "a; b; c"
+	 * @return string[]
+	 */
+	private static function split( string $text ): array {
+		return array_map( 'trim', explode( ';', $text ) );
+	}
+
+	/**
+	 * The rows of a table: one per line, values separated by semicolons.
+	 *
+	 * @param string $name
+	 * @param string $text
+	 * @return array[] Rows of numbers; empty on a syntax error.
+	 */
+	private function parseRows( string $name, string $text ): array {
+		$rows = [];
+		foreach ( preg_split( '/\R/', $text ) as $k => $line ) {
+			if ( trim( $line ) === '' ) {
+				continue;
+			}
+			$row = array_map( [ self::class, 'parseNumber' ], self::split( $line ) );
+			if ( in_array( null, $row, true ) ) {
+				$this->errors[] = [ 'param-table-row', $name, (string)( $k + 1 ), trim( $line ) ];
+				return [];
+			}
+			$rows[] = $row;
+		}
+		return $rows;
 	}
 
 	/**

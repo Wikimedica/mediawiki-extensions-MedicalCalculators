@@ -150,6 +150,9 @@ class Renderer {
 	 */
 	public static function getClientDefinition( array $definition ): array {
 		$client = [ 'id' => $definition['id'], 'inputs' => [], 'outputs' => [], 'tests' => $definition['tests'] ];
+		if ( $definition['tables'] ?? [] ) {
+			$client['tables'] = $definition['tables'];
+		}
 
 		foreach ( $definition['inputs'] as $input ) {
 			unset( $input['label'], $input['help'], $input['heading'], $input['codes'] );

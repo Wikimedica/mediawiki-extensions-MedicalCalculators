@@ -19,6 +19,16 @@ class Calculator {
 		this.bounds = [];
 		this.cases = [];
 
+		// The reference tables lookup() consults, as the evaluator reads them.
+		this.tables = {};
+		( definition.tables || [] ).forEach( ( table ) => {
+			const columns = {};
+			table.columns.forEach( ( column, index ) => {
+				columns[ column ] = index;
+			} );
+			this.tables[ table.name ] = { columns: columns, rows: table.rows };
+		} );
+
 		this.conditions = definition.inputs.map(
 			( input ) => ( input.showIf !== undefined ? expression.parse( input.showIf ) : null )
 		);
@@ -46,6 +56,8 @@ class Calculator {
 	resolveInputs( inputVariables ) {
 		// The date of the day is a variable like another: the caller knows it.
 		const variables = { today: inputVariables.today === undefined ? null : inputVariables.today };
+		// The tables travel with the variables.
+		variables[ expression.TABLES ] = this.tables;
 		const visible = {};
 		const points = {};
 		const rows = this.getFilledRows( inputVariables );

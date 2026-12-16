@@ -1,0 +1,351 @@
+{
+	"schema": 1,
+	"id": "weight-for-age-boys-who",
+	"title": {
+		"fr": "Poids pour l'âge du garçon de 0 à 24 mois (normes de croissance de l'OMS)"
+	},
+	"description": {
+		"fr": "Score Z et percentile du poids d'un garçon selon son âge, par la méthode LMS."
+	},
+	"notes": {
+		"fr": "Paramètres L, M et S mensuels des normes de croissance de l'OMS, tels que publiés par les CDC ; entre deux mois, ils sont interpolés. La correction que l'OMS applique aux scores Z au-delà de ±3 n'est pas reprise."
+	},
+	"tables": [
+		{
+			"name": "wfa",
+			"columns": [
+				"month",
+				"l",
+				"m",
+				"s"
+			],
+			"rows": [
+				[
+					0.0,
+					0.3487,
+					3.3464,
+					0.14602
+				],
+				[
+					1.0,
+					0.2297,
+					4.4709,
+					0.13395
+				],
+				[
+					2.0,
+					0.197,
+					5.5675,
+					0.12385
+				],
+				[
+					3.0,
+					0.1738,
+					6.3762,
+					0.11727
+				],
+				[
+					4.0,
+					0.1553,
+					7.0023,
+					0.11316
+				],
+				[
+					5.0,
+					0.1395,
+					7.5105,
+					0.1108
+				],
+				[
+					6.0,
+					0.1257,
+					7.934,
+					0.10958
+				],
+				[
+					7.0,
+					0.1134,
+					8.297,
+					0.10902
+				],
+				[
+					8.0,
+					0.1021,
+					8.6151,
+					0.10882
+				],
+				[
+					9.0,
+					0.0917,
+					8.9014,
+					0.10881
+				],
+				[
+					10.0,
+					0.082,
+					9.1649,
+					0.10891
+				],
+				[
+					11.0,
+					0.073,
+					9.4122,
+					0.10906
+				],
+				[
+					12.0,
+					0.0644,
+					9.6479,
+					0.10925
+				],
+				[
+					13.0,
+					0.0563,
+					9.8749,
+					0.10949
+				],
+				[
+					14.0,
+					0.0487,
+					10.0953,
+					0.10976
+				],
+				[
+					15.0,
+					0.0413,
+					10.3108,
+					0.11007
+				],
+				[
+					16.0,
+					0.0343,
+					10.5228,
+					0.11041
+				],
+				[
+					17.0,
+					0.0275,
+					10.7319,
+					0.11079
+				],
+				[
+					18.0,
+					0.0211,
+					10.9385,
+					0.11119
+				],
+				[
+					19.0,
+					0.0148,
+					11.143,
+					0.11164
+				],
+				[
+					20.0,
+					0.0087,
+					11.3462,
+					0.11211
+				],
+				[
+					21.0,
+					0.0029,
+					11.5486,
+					0.11261
+				],
+				[
+					22.0,
+					-0.0028,
+					11.7504,
+					0.11314
+				],
+				[
+					23.0,
+					-0.0083,
+					11.9514,
+					0.11369
+				],
+				[
+					24.0,
+					-0.0137,
+					12.1515,
+					0.11426
+				]
+			]
+		}
+	],
+	"inputs": [
+		{
+			"name": "age",
+			"label": {
+				"fr": "Âge"
+			},
+			"units": [
+				{
+					"code": "mois"
+				}
+			],
+			"min": 0,
+			"max": 24
+		},
+		{
+			"name": "weight",
+			"label": {
+				"fr": "Poids"
+			},
+			"units": [
+				{
+					"code": "kg"
+				}
+			],
+			"min": 0.5,
+			"max": 30
+		}
+	],
+	"outputs": [
+		{
+			"name": "l",
+			"label": {
+				"fr": "L"
+			},
+			"formula": "lookup(wfa, l, age)",
+			"decimals": 4,
+			"hidden": true
+		},
+		{
+			"name": "m",
+			"label": {
+				"fr": "M"
+			},
+			"formula": "lookup(wfa, m, age)",
+			"decimals": 4,
+			"hidden": true
+		},
+		{
+			"name": "s",
+			"label": {
+				"fr": "S"
+			},
+			"formula": "lookup(wfa, s, age)",
+			"decimals": 5,
+			"hidden": true
+		},
+		{
+			"name": "z",
+			"label": {
+				"fr": "Score Z"
+			},
+			"formula": "((weight / m) ^ l - 1) / (l * s)",
+			"decimals": 2,
+			"hidden": false
+		},
+		{
+			"name": "percentile",
+			"label": {
+				"fr": "Percentile"
+			},
+			"formula": "100 * phi(z)",
+			"decimals": 1,
+			"hidden": false,
+			"ranges": [
+				{
+					"below": 3,
+					"label": {
+						"fr": "Sous le 3e percentile"
+					},
+					"level": "warning"
+				},
+				{
+					"max": 97,
+					"label": {
+						"fr": "Entre le 3e et le 97e percentile"
+					},
+					"level": "good"
+				},
+				{
+					"label": {
+						"fr": "Au-dessus du 97e percentile"
+					},
+					"level": "warning"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"age": 6,
+				"weight": 7.934
+			},
+			"expect": {
+				"percentile": 50.0,
+				"z": 0
+			}
+		},
+		{
+			"inputs": {
+				"age": 12,
+				"weight": 11.98574
+			},
+			"expect": {
+				"percentile": 97.7,
+				"z": 2.0
+			}
+		},
+		{
+			"inputs": {
+				"age": 0,
+				"weight": 2.459312
+			},
+			"expect": {
+				"percentile": 2.3,
+				"z": -2.0
+			}
+		},
+		{
+			"inputs": {
+				"age": 12,
+				"weight": 8.052577
+			},
+			"expect": {
+				"percentile": 5.0
+			}
+		},
+		{
+			"inputs": {
+				"age": 24,
+				"weight": 14.66753
+			},
+			"expect": {
+				"percentile": 95.0
+			}
+		},
+		{
+			"inputs": {
+				"age": 3,
+				"weight": 5.888058
+			},
+			"expect": {
+				"percentile": 25.0
+			}
+		},
+		{
+			"inputs": {
+				"age": 18,
+				"weight": 12.61101
+			},
+			"expect": {
+				"percentile": 90.0
+			}
+		},
+		{
+			"inputs": {
+				"age": 6.5,
+				"weight": 8.1155
+			},
+			"expect": {
+				"z": 0,
+				"percentile": 50.0
+			}
+		}
+	]
+}

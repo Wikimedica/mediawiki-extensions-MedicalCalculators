@@ -165,6 +165,10 @@ class ExpressionEvaluator {
 			return $this->evaluateAggregate( $name, $arguments[0], $variables );
 		}
 
+		if ( $name === ExpressionParser::LOOKUP ) {
+			return $this->lookup( $arguments, $variables );
+		}
+
 		$values = [];
 		foreach ( $arguments as $argument ) {
 			$values[] = $this->evaluate( $argument, $variables );
@@ -197,6 +201,8 @@ class ExpressionEvaluator {
 					throw new ExpressionException( ExpressionException::DOMAIN, 'invalid number of decimals' );
 				}
 				return self::round( $x, (int)$decimals );
+			case 'phi':
+				return self::phi( $x );
 			case 'date':
 				foreach ( $values as $value ) {
 					if ( floor( $value ) != $value || abs( $value ) > 9999 ) {
@@ -225,6 +231,98 @@ class ExpressionEvaluator {
 		}
 
 		throw new ExpressionException( ExpressionException::UNKNOWN_FUNCTION, 'unknown function "' . $name . '"' );
+	}
+
+	/**
+	 * Key under which the tables of the definition travel with the
+	 * variables: not a name a variable can have. See TableValidator::index().
+	 */
+	public const TABLES = '#tables';
+
+	/**
+	 * lookup(table, column, key): the value of a column where the first
+	 * column of the table equals the key, interpolated linearly between the
+	 * two rows around it. There is no value outside of the table.
+	 */
+	private function lookup( array $arguments, array $variables ): float {
+		[ $table, $column, $key ] = $arguments;
+		if ( $table[0] !== 'var' || $column[0] !== 'var' ) {
+			throw new ExpressionException(
+				ExpressionException::SYNTAX,
+				'lookup() takes the name of a table and the name of a column'
+			);
+		}
+		$data = $variables[self::TABLES][$table[1]] ?? null;
+		$index = $data['columns'][$column[1]] ?? null;
+		if ( $data === null || $index === null ) {
+			throw new ExpressionException(
+				ExpressionException::UNKNOWN_VARIABLE,
+				'unknown table or column "' . $table[1] . '", "' . $column[1] . '"'
+			);
+		}
+
+		$x = $this->evaluate( $key, $variables );
+		$rows = $data['rows'];
+		$low = 0;
+		$high = count( $rows ) - 1;
+		if ( $x < $rows[$low][0] || $x > $rows[$high][0] ) {
+			throw new ExpressionException( ExpressionException::DOMAIN, 'value outside of the table' );
+		}
+		while ( $high - $low > 1 ) {
+			$middle = intdiv( $low + $high, 2 );
+			if ( $rows[$middle][0] <= $x ) {
+				$low = $middle;
+			} else {
+				$high = $middle;
+			}
+		}
+		if ( $x == $rows[$high][0] ) {
+			return (float)$rows[$high][$index];
+		}
+		$from = $rows[$low];
+		$to = $rows[$high];
+		return $from[$index] + ( $to[$index] - $from[$index] ) * ( $x - $from[0] ) / ( $to[0] - $from[0] );
+	}
+
+	/**
+	 * Cumulative distribution function of the standard normal distribution:
+	 * the share of a normal population below a z-score.
+	 *
+	 * Algorithm of Graeme West, "Better approximations to cumulative normal
+	 * functions" (2005), after Hart (1968): accurate to about 1e-15, and
+	 * made of the same operations in PHP and in JavaScript.
+	 */
+	public static function phi( float $x ): float {
+		$a = abs( $x );
+		if ( $a > 37 ) {
+			$tail = 0.0;
+		} else {
+			$exponential = exp( -$a * $a / 2 );
+			if ( $a < 7.07106781186547 ) {
+				$n = 3.52624965998911E-02 * $a + 0.700383064443688;
+				$n = $n * $a + 6.37396220353165;
+				$n = $n * $a + 33.912866078383;
+				$n = $n * $a + 112.079291497871;
+				$n = $n * $a + 221.213596169931;
+				$n = $n * $a + 220.206867912376;
+				$d = 8.83883476483184E-02 * $a + 1.75566716318264;
+				$d = $d * $a + 16.064177579207;
+				$d = $d * $a + 86.7807322029461;
+				$d = $d * $a + 296.564248779674;
+				$d = $d * $a + 637.333633378831;
+				$d = $d * $a + 793.826512519948;
+				$d = $d * $a + 440.413735824752;
+				$tail = $exponential * $n / $d;
+			} else {
+				$d = $a + 0.65;
+				$d = $a + 4 / $d;
+				$d = $a + 3 / $d;
+				$d = $a + 2 / $d;
+				$d = $a + 1 / $d;
+				$tail = $exponential / $d / 2.506628274631;
+			}
+		}
+		return $x > 0 ? 1 - $tail : $tail;
 	}
 
 	/**

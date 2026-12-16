@@ -2,6 +2,7 @@
 
 namespace MediaWiki\Extension\MedicalCalculators;
 
+use MediaWiki\Extension\MedicalCalculators\Definition\TableValidator;
 use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionEvaluator;
 use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionException;
 use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionParser;
@@ -50,6 +51,9 @@ class Calculator {
 	/** @var array<int,array<int,array|null>> Syntax tree of each range condition of the text outputs. */
 	private array $cases = [];
 
+	/** @var array<string,array> Reference tables, as the evaluator reads them. */
+	private array $tables;
+
 	/**
 	 * @param array $definition Normalised definition.
 	 * @throws ExpressionException If a formula or a range bound cannot be parsed.
@@ -57,6 +61,7 @@ class Calculator {
 	public function __construct( private readonly array $definition ) {
 		$parser = new ExpressionParser();
 		$this->evaluator = new ExpressionEvaluator();
+		$this->tables = TableValidator::index( $definition['tables'] ?? [] );
 
 		foreach ( $definition['inputs'] as $i => $input ) {
 			$this->conditions[$i] = isset( $input['showIf'] ) ? $parser->parse( $input['showIf'] ) : null;
@@ -86,7 +91,11 @@ class Calculator {
 	 */
 	public function resolveInputs( array $variables ): array {
 		// The date of the day is a variable like another: the caller knows it.
-		$resolved = [ ExpressionParser::TODAY => $variables[ExpressionParser::TODAY] ?? null ];
+		$resolved = [
+			ExpressionParser::TODAY => $variables[ExpressionParser::TODAY] ?? null,
+			// The reference tables lookup() consults travel with the variables.
+			ExpressionEvaluator::TABLES => $this->tables,
+		];
 		$visible = [];
 		$points = [];
 		$rows = $this->getFilledRows( $variables );

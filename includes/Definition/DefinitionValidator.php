@@ -45,7 +45,7 @@ class DefinitionValidator {
 	public const MAX_EXPRESSION_LENGTH = 1000;
 	public const MAX_ITEMS = [ 'inputs' => 100, 'outputs' => 50, 'tests' => 200 ];
 
-	private const ROOT_KEYS = [ 'schema', 'id', 'title', 'description', 'notes', 'references', 'inputs', 'outputs', 'tests' ];
+	private const ROOT_KEYS = [ 'schema', 'id', 'title', 'description', 'notes', 'references', 'tables', 'inputs', 'outputs', 'tests' ];
 	private const INPUT_KEYS = [
 		'number' => [
 			'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'units', 'min', 'max', 'warnMin',
@@ -64,6 +64,9 @@ class DefinitionValidator {
 
 	/** @var array[] */
 	private array $errors = [];
+
+	/** @var array[] The reference tables of the definition, once validated. */
+	private array $tables = [];
 
 	/** @var array<string,string> Name of each repeated input => name of its group. */
 	private array $repeated = [];
@@ -110,6 +113,14 @@ class DefinitionValidator {
 		$this->text( $normalised, $definition, 'definition', 'description', false );
 		$this->text( $normalised, $definition, 'definition', 'notes', false );
 		$this->text( $normalised, $definition, 'definition', 'references', false );
+
+		// Reference tables come first: any expression may consult them.
+		$this->tables = [];
+		if ( isset( $definition['tables'] ) ) {
+			[ $this->tables, $tableErrors ] = TableValidator::validate( $definition['tables'] );
+			$this->errors = array_merge( $this->errors, $tableErrors );
+			$normalised['tables'] = $this->tables;
+		}
 
 		// Name => type for inputs, name => 'output' for outputs.
 		$names = [];
@@ -692,7 +703,9 @@ class DefinitionValidator {
 				$valid = false;
 			}
 		}
-		return $valid && $this->aggregates( $where, $tree, false );
+		$lookupErrors = TableValidator::checkLookups( $where, $tree, $this->tables );
+		$this->errors = array_merge( $this->errors, $lookupErrors );
+		return $valid && !$lookupErrors && $this->aggregates( $where, $tree, false );
 	}
 
 	/**
@@ -727,7 +740,9 @@ class DefinitionValidator {
 					}
 					$inside = true;
 				}
-				foreach ( $node[2] as $argument ) {
+				// The table and the column of a lookup are names, not variables.
+				$arguments = $node[1] === ExpressionParser::LOOKUP ? array_slice( $node[2], 2 ) : $node[2];
+				foreach ( $arguments as $argument ) {
 					if ( !$this->aggregates( $where, $argument, $inside ) ) {
 						return false;
 					}

@@ -49,6 +49,8 @@ class ExpressionParser {
 		'min' => [ 1, null ],
 		'max' => [ 1, null ],
 		'if' => [ 3, 3 ],
+		'phi' => [ 1, 1 ],
+		'lookup' => [ 3, 3 ],
 		'date' => [ 3, 3 ],
 		'years' => [ 2, 2 ],
 		'months' => [ 2, 2 ],
@@ -88,6 +90,12 @@ class ExpressionParser {
 		}
 		return $node;
 	}
+
+	/**
+	 * lookup(table, column, key): the first two arguments are the bare names
+	 * of a table of the definition and of one of its columns, not variables.
+	 */
+	public const LOOKUP = 'lookup';
 
 	/**
 	 * Variable every calculator has: the date of the day, as a day number
@@ -133,7 +141,9 @@ class ExpressionParser {
 				self::collectVariables( $node[3], $names );
 				break;
 			case 'call':
-				foreach ( $node[2] as $argument ) {
+				// A table and a column are named, not read.
+				$arguments = $node[1] === self::LOOKUP ? array_slice( $node[2], 2 ) : $node[2];
+				foreach ( $arguments as $argument ) {
 					self::collectVariables( $argument, $names );
 				}
 				break;

@@ -120,6 +120,14 @@ not a second definition.
   `today=YYYY-MM-DD` sets the day the test is deemed to run on: a test of a
   formula that uses `today` has no result without it. Dates have no time of
   day and no time zone.
+- A reference table (the LMS parameters of a growth curve by age, normal
+  values, doses by weight) is defined by `tableN_name`, `tableN_columns`
+  (`month; l; m; s`) and `tableN_rows` (one row per line, numbers separated
+  by semicolons). Its first column is the key and grows from row to row.
+  `lookup(table, column, key)` reads a column at a key, interpolating
+  linearly between two rows; outside of the table there is no result.
+  `phi(z)` is the standard normal distribution function, which turns a
+  z-score into a percentile: `100 * phi(z)`.
 - `outputN_inline = yes` displays an output on the line of the output before
   it: "15 weeks" "and 3 days".
 - `outputN_type = text` makes an output a conclusion chosen by conditions:
@@ -137,7 +145,8 @@ not a second definition.
 Numbers (decimal point), variables, `+ - * / ^`, parentheses, comparisons
 (`== != < <= > >=`), `and`, `or`, `not`, `true`, `false`, and the functions
 `sqrt ln log10 exp abs floor ceil round(x[, decimals]) min max if(condition,
-then, else)`, `date(year, month, day) years(from, to) months(from, to)`, plus
+then, else)`, `date(year, month, day) years(from, to) months(from, to)`,
+`lookup(table, column, key) phi(z)`, plus
 `sum mean count smallest largest` over the rows of a repeated group.
 Function names and `today` cannot be used as variable names. Anything without a finite real result is an error, never `NaN`.
 
@@ -221,7 +230,7 @@ follows the read permission of the page.
 - Structured references.
 - TemplateData for the wrapper template; visual editor support.
 - FHIR export.
-- Times of day and durations in hours; percentile tables.
+- Times of day and durations in hours.
 
 ## Tests
 
