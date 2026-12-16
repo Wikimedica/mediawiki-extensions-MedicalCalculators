@@ -64,5 +64,6 @@
 	"apihelp-medicalcalculator-example-id": "Obtenir la définition du calculateur <kbd>cha2ds2-vasc</kbd>",
 	"apierror-medicalcalculators-unknown": "Aucun calculateur médical n'a l'identifiant « $1 ».",
 	"apierror-medicalcalculators-notapproved": "La page « $1 » n'a pas de révision approuvée.",
+	"apierror-medicalcalculators-approvedmissing": "La révision approuvée de la page « $1 » est introuvable.",
 	"apierror-medicalcalculators-notinrevision": "Le calculateur « $1 » n'est pas défini dans la révision approuvée de sa page."
 }

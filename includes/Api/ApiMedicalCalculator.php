@@ -118,6 +118,15 @@ class ApiMedicalCalculator extends ApiBase {
 				);
 			}
 			$revision = $this->revisionLookup->getRevisionByTitle( $title, (int)$revisionId );
+			if ( $revision === null ) {
+				// The approval points to a revision that is not (or no longer)
+				// one of this page: serving the latest revision instead would
+				// pass an unreviewed definition off as approved.
+				$this->dieWithError(
+					[ 'apierror-medicalcalculators-approvedmissing', wfEscapeWikiText( $title->getPrefixedText() ) ],
+					'approvedmissing'
+				);
+			}
 			$approved = true;
 		}
 		$revision ??= $this->revisionLookup->getRevisionByTitle( $title );

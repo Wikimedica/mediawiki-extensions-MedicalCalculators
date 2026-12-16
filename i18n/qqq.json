@@ -64,5 +64,6 @@
 	"apihelp-medicalcalculator-example-id": "{{doc-apihelp-example|medicalcalculator}}",
 	"apierror-medicalcalculators-unknown": "{{doc-apierror}}\n* $1 - the identifier asked for",
 	"apierror-medicalcalculators-notapproved": "{{doc-apierror}}\n* $1 - title of the page",
+	"apierror-medicalcalculators-approvedmissing": "{{doc-apierror}}\n* $1 - title of the page",
 	"apierror-medicalcalculators-notinrevision": "{{doc-apierror}}\n* $1 - the identifier asked for"
 }
