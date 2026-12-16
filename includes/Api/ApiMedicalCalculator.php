@@ -150,21 +150,18 @@ class ApiMedicalCalculator extends ApiBase {
 	 * @return array|null The definition of the calculator in this revision.
 	 */
 	private function getDefinition( Title $title, RevisionRecord $revision, string $id ): ?array {
-		$options = ParserOptions::newFromAnon();
-		$definitions = null;
-		// A rendering cached before definitions were recorded has none: parse again, once.
-		foreach ( [ 0, ParserOutputAccess::OPT_FORCE_PARSE ] as $flags ) {
-			$status = $this->parserOutputAccess->getParserOutput( $title->toPageRecord(), $options, $revision, $flags );
-			if ( !$status->isOK() ) {
-				$this->dieStatus( $status );
-			}
-			$definitions = $status->getValue()->getExtensionData( Hooks::DATA_DEFINITIONS );
-			if ( $definitions !== null ) {
-				break;
-			}
+		// The rendering comes from the cache whenever there is one: a request
+		// must not be able to force a page to be parsed again.
+		$status = $this->parserOutputAccess->getParserOutput(
+			$title->toPageRecord(),
+			ParserOptions::newFromAnon(),
+			$revision
+		);
+		if ( !$status->isOK() ) {
+			$this->dieStatus( $status );
 		}
 
-		return $definitions[$id] ?? null;
+		return $status->getValue()->getExtensionData( Hooks::DATA_DEFINITIONS )[$id] ?? null;
 	}
 
 	private function preserveKeys( array &$value ): void {
