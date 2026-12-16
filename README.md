@@ -189,13 +189,19 @@ cannot be saved. The pages that define calculators are also in the tracking
 category; pages that merely transclude one get neither the property nor the
 category.
 
+Only the pages of the namespaces in `$wgMedicalCalculatorsNamespaces` (the
+main namespace by default) define calculators. Elsewhere, on a user page for
+instance, a calculator is validated and displayed, but it is not recorded:
+its identifier stays free and the API does not serve it.
+
 ## API
 
 `action=medicalcalculator` serves calculators to the tools that run them
 outside of the wiki.
 
 - `api.php?action=medicalcalculator` lists the calculators of the wiki
-  (identifier and defining page).
+  (identifier and defining page). With ApprovedRevs, only those whose page
+  has an approved revision.
 - `api.php?action=medicalcalculator&id=<identifier>` returns the definition
   as validated when the page was saved (inputs, formulas, interpretation,
   embedded tests), with the page, the revision it comes from and whether

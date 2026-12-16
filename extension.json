@@ -52,6 +52,12 @@
 		"MedicalCalculatorsBlockInvalidSave": {
 			"value": true,
 			"description": "Refuse to save a page that defines an invalid calculator (schema error, failing test, duplicate identifier)."
+		},
+		"MedicalCalculatorsNamespaces": {
+			"value": [
+				0
+			],
+			"description": "Namespaces whose pages define calculators. Elsewhere (a user page, a draft) a calculator is displayed and works, but it is not indexed: the API does not serve it and its identifier is not reserved."
 		}
 	},
 	"MessagesDirs": {

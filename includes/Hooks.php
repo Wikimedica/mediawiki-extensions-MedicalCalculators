@@ -201,6 +201,16 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 			$isLocal = $this->isDefinedInPage( $parser, $origin, $definition['id'] );
 		}
 
+		// Only the pages of some namespaces define the calculators of the
+		// wiki. Elsewhere (a user page, a draft) a calculator is checked and
+		// displayed all the same, but it neither takes an identifier nor is
+		// served by the API.
+		$isIndexed = $isLocal && ( $page === null || in_array(
+			$page->getNamespace(),
+			$this->config->get( 'MedicalCalculatorsNamespaces' ),
+			true
+		) );
+
 		$code = $this->contentLanguage->getCode();
 		$normalised = null;
 		if ( $definition !== null ) {
@@ -220,7 +230,9 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 					$errors[] = [ 'duplicate-id', $id ];
 				}
 				$output->appendExtensionData( self::DATA_LOCAL_IDS, $id );
+			}
 
+			if ( $isIndexed ) {
 				// An identifier names one calculator on the whole wiki.
 				$pageId = $page !== null ? Title::newFromPageReference( $page )->getArticleID() : 0;
 				$otherPage = Title::newFromID( $this->lookup->getPageId( $id, $pageId ) ?? 0 );
@@ -230,7 +242,7 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 			}
 		}
 
-		if ( $isLocal && !$errors ) {
+		if ( $isIndexed && !$errors ) {
 			// What makes this page findable as the definition of the
 			// calculator: a page that merely transcludes it gets neither.
 			$output->setUnsortedPageProperty( CalculatorLookup::getPropertyName( $normalised['id'] ) );

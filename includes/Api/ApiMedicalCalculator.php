@@ -54,13 +54,19 @@ class ApiMedicalCalculator extends ApiBase {
 	}
 
 	/**
-	 * @return array[] The calculators the user may read.
+	 * @return array[] The calculators the user may read. When the ApprovedRevs
+	 *  extension is there, only those whose page has an approved revision:
+	 *  the others cannot be served.
 	 */
 	private function getList(): array {
+		$approvals = ExtensionRegistry::getInstance()->isLoaded( 'Approved Revs' );
 		$calculators = [];
 		foreach ( $this->lookup->getAll() as $id => $pageId ) {
 			$title = $this->titleFactory->newFromID( $pageId );
-			if ( $title !== null && $this->getAuthority()->probablyCan( 'read', $title ) ) {
+			if ( $title !== null
+				&& $this->getAuthority()->probablyCan( 'read', $title )
+				&& ( !$approvals || ApprovedRevs::getApprovedRevID( $title ) )
+			) {
 				$calculators[] = [ 'id' => (string)$id, 'pageid' => $pageId, 'title' => $title->getPrefixedText() ];
 			}
 		}
