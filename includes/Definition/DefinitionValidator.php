@@ -3,6 +3,7 @@
 namespace MediaWiki\Extension\MedicalCalculators\Definition;
 
 use MediaWiki\Extension\MedicalCalculators\Calculator;
+use MediaWiki\Extension\MedicalCalculators\Expression\DateMath;
 use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionException;
 use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionParser;
 
@@ -22,7 +23,7 @@ use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionParser;
 class DefinitionValidator {
 
 	public const UNIT_SYSTEMS = [ 'si', 'us' ];
-	public const INPUT_TYPES = [ 'number', 'boolean', 'choice' ];
+	public const INPUT_TYPES = [ 'number', 'boolean', 'choice', 'date' ];
 	public const RANGE_LEVELS = [ 'neutral', 'good', 'warning', 'danger' ];
 	public const MAX_DECIMALS = 10;
 
@@ -52,8 +53,10 @@ class DefinitionValidator {
 		],
 		'boolean' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'points' ],
 		'choice' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'options' ],
+		'date' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes' ],
 	];
-	public const OUTPUT_TYPES = [ 'number', 'text' ];
+	public const OUTPUT_TYPES = [ 'number', 'text', 'date' ];
+	private const DATE_OUTPUT_KEYS = [ 'name', 'type', 'label', 'formula', 'hidden', 'codes' ];
 	private const TEXT_OUTPUT_KEYS = [ 'name', 'type', 'label', 'hidden', 'ranges', 'codes' ];
 	/** Suffix of the variable holding the points a banded number is worth. */
 	public const POINTS_SUFFIX = '_points';
@@ -203,7 +206,7 @@ class DefinitionValidator {
 		} elseif ( $type === 'boolean' ) {
 			$this->number( $normalised, $input, $where, 'points' );
 			$normalised['points'] ??= 1.0;
-		} else {
+		} elseif ( $type === 'choice' ) {
 			$options = $input['options'] ?? null;
 			if ( !is_array( $options ) || !array_is_list( $options ) || count( $options ) < 2 ) {
 				$this->errors[] = [ 'options', $where ];
@@ -358,6 +361,37 @@ class DefinitionValidator {
 		return $normalised;
 	}
 
+	/**
+	 * An output displayed as a date: its formula yields a day number, such
+	 * as a date entered plus a number of days.
+	 */
+	private function dateOutput( string $where, array $output, array &$names ): array {
+		$this->checkKeys( $where, $output, self::DATE_OUTPUT_KEYS );
+
+		$scope = $names;
+		$normalised = [ 'name' => $this->name( $where, $output, $names, 'output' ), 'type' => 'date' ];
+		$this->text( $normalised, $output, $where, 'label', true );
+		$this->codes( $normalised, $output, $where );
+
+		if ( !isset( $output['formula'] ) ) {
+			$this->errors[] = [ 'missing', $where, 'formula' ];
+		} elseif ( !is_string( $output['formula'] ) ) {
+			$this->errors[] = [ 'invalid', $where, 'formula' ];
+		} elseif ( $this->expression( $where, $output['formula'], $scope ) ) {
+			$normalised['formula'] = $output['formula'];
+		}
+
+		// A date is a whole number of days.
+		$normalised['decimals'] = 0;
+		if ( isset( $output['hidden'] ) && !is_bool( $output['hidden'] ) ) {
+			$this->errors[] = [ 'invalid', $where, 'hidden' ];
+		}
+		$normalised['hidden'] = ( $output['hidden'] ?? false ) === true;
+		$normalised['hideValue'] = false;
+
+		return $normalised;
+	}
+
 	private function level( array &$normalised, array $range, string $where ): void {
 		if ( isset( $range['level'] ) ) {
 			if ( in_array( $range['level'], self::RANGE_LEVELS, true ) ) {
@@ -377,6 +411,9 @@ class DefinitionValidator {
 		if ( $type === 'text' ) {
 			return $this->textOutput( $where, $output, $names );
 		}
+		if ( $type === 'date' ) {
+			return $this->dateOutput( $where, $output, $names );
+		}
 		$this->checkKeys( $where, $output, self::OUTPUT_KEYS );
 
 		// A formula may only use the inputs and the outputs that precede it.
@@ -391,7 +428,7 @@ class DefinitionValidator {
 			} elseif ( $this->expression( $where, $output['formula'], $scope ) ) {
 				$normalised['formula'] = $output['formula'];
 			}
-		} elseif ( !array_diff( array_diff_key( $scope, $this->repeated ), [ 'number', 'output' ] ) ) {
+		} elseif ( !array_diff( array_diff_key( $scope, $this->repeated ), [ 'number', 'date', 'output' ] ) ) {
 			// Repeated inputs are not part of the automatic sum either.
 			$this->errors[] = [ 'no-points', $where ];
 		}
@@ -487,24 +524,25 @@ class DefinitionValidator {
 			$values = [];
 		}
 		foreach ( $values as $name => $value ) {
-			$input = $inputs[$name] ?? null;
+			// The day the test is deemed to run on, given like a date input.
+			$input = $name === ExpressionParser::TODAY
+				? [ 'name' => $name, 'type' => 'date' ]
+				: ( $inputs[$name] ?? null );
 			if ( $input === null ) {
 				$this->errors[] = [ 'test-input', (string)$number, (string)$name ];
-			} elseif ( isset( $input['repeat'] ) ) {
-				// One value per row.
-				$rows = is_array( $value ) && $value && array_is_list( $value ) ? $value : [ null ];
-				foreach ( $rows as $row ) {
-					if ( !self::isNumber( $row ) || !$this->isAcceptedTestValue( $input, (float)$row ) ) {
-						$this->errors[] = [ 'test-value', (string)$number, (string)$name ];
-						continue 2;
-					}
-				}
-				$normalised['inputs'][$name] = array_map( 'floatval', $rows );
-			} elseif ( !self::isNumber( $value ) || !$this->isAcceptedTestValue( $input, (float)$value ) ) {
-				$this->errors[] = [ 'test-value', (string)$number, (string)$name ];
-			} else {
-				$normalised['inputs'][$name] = (float)$value;
+				continue;
 			}
+			// One value per row of a repeated input.
+			$rows = !isset( $input['repeat'] ) ? [ $value ]
+				: ( is_array( $value ) && $value && array_is_list( $value ) ? $value : [ null ] );
+			foreach ( $rows as $k => $row ) {
+				$rows[$k] = $this->testValue( $input['type'], $row );
+				if ( $rows[$k] === null || !$this->isAcceptedTestValue( $input, $rows[$k] ) ) {
+					$this->errors[] = [ 'test-value', (string)$number, (string)$name ];
+					continue 2;
+				}
+			}
+			$normalised['inputs'][$name] = isset( $input['repeat'] ) ? $rows : $rows[0];
 		}
 
 		$expect = $test['expect'] ?? null;
@@ -516,18 +554,38 @@ class DefinitionValidator {
 			$output = $outputs[$name] ?? null;
 			if ( $output === null ) {
 				$this->errors[] = [ 'test-output', (string)$number, (string)$name ];
-			} elseif ( !self::isNumber( $value ) || (
+				continue;
+			}
+			$type = $output['type'] ?? 'number';
+			$value = $this->testValue( $type, $value );
+			if ( $value === null || (
 				// A text output is expected by the number of its range.
-				( $output['type'] ?? 'number' ) === 'text'
+				$type === 'text'
 				&& ( $value != (int)$value || $value < 1 || $value > count( $output['ranges'] ?? [] ) )
 			) ) {
 				$this->errors[] = [ 'test-value', (string)$number, (string)$name ];
 			} else {
-				$normalised['expect'][$name] = (float)$value;
+				$normalised['expect'][$name] = $value;
 			}
 		}
 
 		return $normalised;
+	}
+
+	/**
+	 * A value of a test: a date is written YYYY-MM-DD and becomes its day
+	 * number, anything else is a number.
+	 *
+	 * @param string $type Type of the input or output.
+	 * @param mixed $value
+	 * @return float|null Null when the value is not of that type.
+	 */
+	private function testValue( string $type, $value ): ?float {
+		if ( $type === 'date' ) {
+			$days = is_string( $value ) ? DateMath::parse( $value ) : null;
+			return $days === null ? null : (float)$days;
+		}
+		return self::isNumber( $value ) ? (float)$value : null;
 	}
 
 	/**
@@ -556,15 +614,22 @@ class DefinitionValidator {
 			return;
 		}
 
+		$dates = [];
+		foreach ( $definition['outputs'] as $output ) {
+			$dates[$output['name']] = $output['type'] === 'date';
+		}
 		foreach ( $failures as $failure ) {
+			$describe = static fn ( $value ) => $dates[$failure['output']]
+				? DateMath::format( $value )
+				: self::describe( $value );
 			$this->errors[] = $failure['actual'] === null
-				? [ 'test-no-result', (string)$failure['test'], $failure['output'], self::describe( $failure['expected'] ) ]
+				? [ 'test-no-result', (string)$failure['test'], $failure['output'], $describe( $failure['expected'] ) ]
 				: [
 					'test-failed',
 					(string)$failure['test'],
 					$failure['output'],
-					self::describe( $failure['expected'] ),
-					self::describe( $failure['actual'] ),
+					$describe( $failure['expected'] ),
+					$describe( $failure['actual'] ),
 				];
 		}
 	}
@@ -608,7 +673,7 @@ class DefinitionValidator {
 
 		$valid = true;
 		foreach ( ExpressionParser::getVariables( $tree ) as $variable ) {
-			if ( !isset( $scope[$variable] ) ) {
+			if ( !isset( $scope[$variable] ) && $variable !== ExpressionParser::TODAY ) {
 				$this->errors[] = [ 'unknown-variable', $where, $variable ];
 				$valid = false;
 			}

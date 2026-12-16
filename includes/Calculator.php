@@ -85,7 +85,8 @@ class Calculator {
 	 *   - points: name of each number with bands => the points of its value
 	 */
 	public function resolveInputs( array $variables ): array {
-		$resolved = [];
+		// The date of the day is a variable like another: the caller knows it.
+		$resolved = [ ExpressionParser::TODAY => $variables[ExpressionParser::TODAY] ?? null ];
 		$visible = [];
 		$points = [];
 		$rows = $this->getFilledRows( $variables );
@@ -207,6 +208,8 @@ class Calculator {
 				$variables[$input['name']] = $value === null ? null : (float)$value;
 			}
 		}
+		// The day the test is deemed to run on.
+		$variables[ExpressionParser::TODAY] = $inputs[ExpressionParser::TODAY] ?? null;
 		return $variables;
 	}
 
@@ -297,7 +300,7 @@ class Calculator {
 		$sum = 0.0;
 		foreach ( $this->definition['inputs'] as $input ) {
 			$banded = isset( $input['bands'] );
-			if ( isset( $input['repeat'] ) || !$visible[$input['name']] || ( $input['type'] === 'number' && !$banded ) ) {
+			if ( isset( $input['repeat'] ) || !$visible[$input['name']] || ( !in_array( $input['type'], [ 'boolean', 'choice' ], true ) && !$banded ) ) {
 				continue;
 			}
 			$value = $variables[$input['name'] . ( $banded ? '_points' : '' )] ?? null;

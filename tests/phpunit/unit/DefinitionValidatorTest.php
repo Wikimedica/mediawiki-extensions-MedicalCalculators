@@ -358,4 +358,50 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$broken['outputs'][0]['formula'] = 'qt' . str_repeat( ' + 1', 200 );
 		$this->assertNotContains( 'expression-too-long', $this->errorCodes( $broken ) );
 	}
+
+	public function testDates() {
+		$definition = self::load( 'pregnancy-dating' );
+		[ $normalised, $errors ] = $this->validate( $definition );
+		$this->assertSame( [], $errors );
+		// Dates of a test become day numbers.
+		$this->assertSame( [ 'lmp' => 19723.0, 'today' => 19828.0 ], $normalised['tests'][0]['inputs'] );
+		$this->assertSame( 20003.0, $normalised['tests'][0]['expect']['edd'] );
+		$this->assertSame( 'date', $normalised['outputs'][0]['type'] );
+
+		// A failed expectation is reported as a date.
+		$broken = $definition;
+		$broken['tests'][0]['expect']['edd'] = '2024-10-08';
+		$this->assertContains(
+			[ 'test-failed', '1', 'edd', '2024-10-08', '2024-10-07' ],
+			$this->validate( $broken )[1]
+		);
+
+		// Without the day it runs on, a test that needs it has no result.
+		$broken = $definition;
+		unset( $broken['tests'][1]['inputs']['today'] );
+		$this->assertContains( [ 'test-no-result', '2', 'weeks', '15' ], $this->validate( $broken )[1] );
+
+		// A date is written YYYY-MM-DD and exists; a number is not a date, nor a date a number.
+		foreach ( [ '2024-02-30', '01/01/2024', 19723 ] as $value ) {
+			$broken = $definition;
+			$broken['tests'][0]['inputs']['lmp'] = $value;
+			$this->assertContains( [ 'test-value', '1', 'lmp' ], $this->validate( $broken )[1] );
+		}
+		$broken = $definition;
+		$broken['tests'][0]['expect']['weeks'] = '2024-01-01';
+		$this->assertContains( [ 'test-value', '1', 'weeks' ], $this->validate( $broken )[1] );
+
+		// today belongs to the engine.
+		$broken = $definition;
+		$broken['inputs'][0]['name'] = 'today';
+		$this->assertContains( [ 'name', 'input1', 'today' ], $this->validate( $broken )[1] );
+
+		// A date output needs a formula, and a date input adds nothing to a score.
+		$broken = $definition;
+		unset( $broken['outputs'][0]['formula'] );
+		$this->assertContains( [ 'missing', 'output1', 'formula' ], $this->validate( $broken )[1] );
+		$broken = $definition;
+		unset( $broken['outputs'][1]['formula'] );
+		$this->assertContains( [ 'no-points', 'output2' ], $this->validate( $broken )[1] );
+	}
 }

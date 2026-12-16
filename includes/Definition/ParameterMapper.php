@@ -32,13 +32,16 @@ namespace MediaWiki\Extension\MedicalCalculators\Definition;
  *   outputN_unit, outputN_unit_system, outputN_unit_decimals
  *   outputN_unitK, outputN_unitK_system, outputN_unitK_factor, outputN_unitK_offset, outputN_unitK_decimals
  *   outputN_rangeK_max, outputN_rangeK_below, outputN_rangeK_label, outputN_rangeK_level
- *   outputN_type                 "text": the output is the first range whose outputN_rangeK_when is true
+ *   outputN_type                 "text": the output is the first range whose outputN_rangeK_when is true;
+ *                                "date": the formula yields a day number, displayed as a date
  *   outputN_loinc, outputN_snomed
  *
  * Text parameters (title, description, notes, label, help) always end with the
  * code of the language they are written in (title_fr, input1_label_fr…); the
  * wiki's content language is required, other languages are translations.
  */
+use MediaWiki\Extension\MedicalCalculators\Expression\DateMath;
+
 class ParameterMapper {
 
 	public const SCHEMA_VERSION = 1;
@@ -242,7 +245,7 @@ class ParameterMapper {
 
 	/**
 	 * @param string $text "a=1; b=2"
-	 * @return array<string,float|float[]>|null Null on a syntax error.
+	 * @return array<string,float|string|array>|null Null on a syntax error.
 	 */
 	private function parseAssignments( string $text ): ?array {
 		$values = [];
@@ -252,6 +255,11 @@ class ParameterMapper {
 			}
 			$parts = explode( '=', $assignment );
 			$number = count( $parts ) === 2 ? self::parseNumber( $parts[1] ) : null;
+			// A date (YYYY-MM-DD) is kept as written: the validator knows
+			// which inputs and outputs take one.
+			if ( $number === null && count( $parts ) === 2 && DateMath::parse( trim( $parts[1] ) ) !== null ) {
+				$number = trim( $parts[1] );
+			}
 			$variable = trim( $parts[0] );
 			if ( $number === null || $variable === '' ) {
 				return null;

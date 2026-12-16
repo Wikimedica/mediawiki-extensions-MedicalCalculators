@@ -9,6 +9,7 @@ const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { Calculator } = require( '../../resources/ext.medicalCalculators/engine.js' );
+const expression = require( '../../resources/ext.medicalCalculators/expression.js' );
 
 const directory = path.join( __dirname, '../fixtures/definitions' );
 const load = ( id ) => JSON.parse( fs.readFileSync( path.join( directory, id + '.json' ), 'utf8' ) );
@@ -130,5 +131,32 @@ test( 'rows of a repeated group that are left empty are ignored', () => {
 	results = compute( [ null ], [ null ] );
 	assert.equal( results.n.value, null );
 	assert.equal( results.n.error, 'missing-value' );
+} );
+
+test( 'dates are day numbers and today comes from the caller', () => {
+	const calculator = new Calculator( load( 'pregnancy-dating' ) );
+	const compute = ( lmp, today ) => calculator.compute( { lmp: lmp, today: today } );
+
+	let results = compute( expression.parseDate( '2024-01-01' ), expression.parseDate( '2024-04-18' ) );
+	assert.deepEqual( expression.daysToDate( results.edd.value ), [ 2024, 10, 7 ] );
+	assert.equal( results.weeks.value, 15 );
+	assert.equal( results.days.value, 3 );
+
+	// The due date does not wait for today.
+	results = compute( expression.parseDate( '2024-01-01' ), undefined );
+	assert.deepEqual( expression.daysToDate( results.edd.value ), [ 2024, 10, 7 ] );
+	assert.equal( results.weeks.value, null );
+	assert.equal( results.weeks.error, 'missing-value' );
+} );
+
+test( 'day numbers and dates convert both ways', () => {
+	for ( let days = -700000; days < 800000; days += 997 ) {
+		const date = expression.daysToDate( days );
+		assert.equal( expression.dateToDays( date[ 0 ], date[ 1 ], date[ 2 ] ), days );
+		const js = new Date( days * 86400000 );
+		assert.deepEqual( date, [ js.getUTCFullYear(), js.getUTCMonth() + 1, js.getUTCDate() ] );
+	}
+	assert.equal( expression.parseDate( '2023-02-29' ), null );
+	assert.equal( expression.parseDate( '2024-2-9' ), null );
 } );
 

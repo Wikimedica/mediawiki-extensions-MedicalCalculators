@@ -146,6 +146,37 @@ function formatNumber( value, decimals ) {
 	}
 }
 
+/**
+ * A day number as a date in the language of the page.
+ *
+ * @param {number} days
+ * @return {string}
+ */
+function formatDate( days ) {
+	const date = expression.daysToDate( days );
+	const pad = ( number, length ) => String( number ).padStart( length, '0' );
+	const iso = pad( date[ 0 ], 4 ) + '-' + pad( date[ 1 ], 2 ) + '-' + pad( date[ 2 ], 2 );
+	try {
+		// Built and displayed in UTC: the day must not shift with the reader's time zone.
+		const utc = new Date( Date.UTC( 2000, date[ 1 ] - 1, date[ 2 ] ) );
+		utc.setUTCFullYear( date[ 0 ] );
+		return new Intl.DateTimeFormat(
+			mw.config.get( 'wgPageContentLanguage' ),
+			{ dateStyle: 'long', timeZone: 'UTC' }
+		).format( utc );
+	} catch ( e ) {
+		return iso;
+	}
+}
+
+/**
+ * @return {number} Day number of today, where the reader is.
+ */
+function getToday() {
+	const now = new Date();
+	return expression.dateToDays( now.getFullYear(), now.getMonth() + 1, now.getDate() );
+}
+
 function setMessage( element, type, text ) {
 	element.textContent = text || '';
 	element.classList.toggle( 'ext-medcalc-message--error', type === 'error' );
@@ -353,6 +384,10 @@ class CalculatorWidget {
 			setMessage( item.message );
 			return null;
 		}
+		if ( input.type === 'date' ) {
+			// The browser hands a date over as YYYY-MM-DD, or as nothing while it is incomplete.
+			return expression.parseDate( text );
+		}
 		const entered = parseNumber( text );
 		if ( entered === null ) {
 			setMessage( item.message, 'error', mw.msg( 'medicalcalculators-input-invalid' ) );
@@ -412,7 +447,7 @@ class CalculatorWidget {
 	}
 
 	update() {
-		const variables = {};
+		const variables = { today: getToday() };
 		this.inputs.forEach( ( item ) => {
 			variables[ item.definition.name ] = item.repeat ?
 				this.getRows( item ).map( ( row ) => this.readInput( row ) ) :
@@ -428,7 +463,9 @@ class CalculatorWidget {
 			const result = results[ output.name ];
 
 			let text = NO_VALUE;
-			if ( result.value !== null ) {
+			if ( result.value !== null && output.type === 'date' ) {
+				text = formatDate( result.value );
+			} else if ( result.value !== null ) {
 				const unit = this.getUnit( item );
 				const decimals = unit.decimals !== undefined ? unit.decimals : output.decimals;
 				// The canonical unit shows the very value the ranges were

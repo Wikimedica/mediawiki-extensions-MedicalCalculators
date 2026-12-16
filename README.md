@@ -110,6 +110,16 @@ not a second definition.
   holds the result back. In a test, the value in row K is written
   `name#K=value`. A repeated input cannot have `show_if` or bands, and is
   left out of the automatic sum of an output without a formula.
+- `inputN_type = date` is a date picked in a calendar. In formulas a date is
+  a number of days (since 1970-01-01), so two dates can be subtracted and
+  days added to a date. `today` is the date of the day where the reader is;
+  `years(from, to)` and `months(from, to)` count complete calendar years
+  and months, the way an age is counted; `date(year, month, day)` is a fixed
+  date. `outputN_type = date` displays the result of a formula as a date
+  (`lmp + 280`). In a test a date is written `YYYY-MM-DD`, and
+  `today=YYYY-MM-DD` sets the day the test is deemed to run on: a test of a
+  formula that uses `today` has no result without it. Dates have no time of
+  day and no time zone.
 - `outputN_type = text` makes an output a conclusion chosen by conditions:
   the first range whose `outputN_rangeK_when` is true is displayed; the last
   range may have no condition and is then the "otherwise" case. While a
@@ -125,8 +135,9 @@ not a second definition.
 Numbers (decimal point), variables, `+ - * / ^`, parentheses, comparisons
 (`== != < <= > >=`), `and`, `or`, `not`, `true`, `false`, and the functions
 `sqrt ln log10 exp abs floor ceil round(x[, decimals]) min max if(condition,
-then, else)`, plus `sum mean count smallest largest` over the rows of a
-repeated group. Function names cannot be used as variable names. Anything without a finite real result is an error, never `NaN`.
+then, else)`, `date(year, month, day) years(from, to) months(from, to)`, plus
+`sum mean count smallest largest` over the rows of a repeated group.
+Function names and `today` cannot be used as variable names. Anything without a finite real result is an error, never `NaN`.
 
 The language is implemented twice, on purpose: in PHP
 (`includes/Expression/`), to run the tests embedded in a definition when a
@@ -159,6 +170,11 @@ extension's own border, background, margins and width are dropped.
 - A page that defines an invalid calculator (schema error, failing test,
   identifier already used in the page or on another page) cannot be saved; disable with
   `$wgMedicalCalculatorsBlockInvalidSave = false`. Previewing shows the errors.
+- The identifier must be written literally (`id = …`, `"id": "…"`) for the
+  page to count as the one defining the calculator. Produced by a parser
+  function or split by a comment, it makes the calculator pass for a
+  transclusion: it is displayed, but not indexed, not checked for
+  uniqueness, and it does not block the save.
 - In the browser, a calculator runs its embedded tests before accepting any
   input and disables itself if they fail.
 - Values entered by readers never leave the browser.
@@ -197,6 +213,7 @@ follows the read permission of the page.
 - Structured references.
 - TemplateData for the wrapper template; visual editor support.
 - FHIR export.
+- Times of day and durations in hours; percentile tables.
 
 ## Tests
 

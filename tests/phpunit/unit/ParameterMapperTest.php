@@ -217,4 +217,20 @@ class ParameterMapperTest extends MediaWikiUnitTestCase {
 			$this->assertSame( [ [ 'param-test', 'test1' ] ], $errors, $test );
 		}
 	}
+
+	public function testDatesInTests() {
+		[ $definition, $errors ] = ( new ParameterMapper( 'fr' ) )->map( [
+			'input1_name' => 'lmp',
+			'input1_type' => 'date',
+			'output1_name' => 'edd',
+			'output1_type' => 'date',
+			'test1' => 'lmp=2024-01-01; today=2024-04-15 => edd=2024-10-07; weeks=15',
+		] );
+		$this->assertSame( [], $errors );
+		$this->assertSame( [ 'lmp' => '2024-01-01', 'today' => '2024-04-15' ], $definition['tests'][0]['inputs'] );
+		$this->assertSame( [ 'edd' => '2024-10-07', 'weeks' => 15.0 ], $definition['tests'][0]['expect'] );
+
+		[ , $errors ] = ( new ParameterMapper( 'fr' ) )->map( [ 'test1' => 'lmp=2024-02-30 => weeks=1' ] );
+		$this->assertSame( [ [ 'param-test', 'test1' ] ], $errors );
+	}
 }

@@ -355,6 +355,25 @@ class Renderer {
 				}
 				break;
 
+			case 'date':
+				$html = Html::rawElement( 'label', [ 'class' => 'ext-medcalc-label', 'for' => $id ], $label )
+					. Html::rawElement(
+						'div',
+						[ 'class' => 'ext-medcalc-control' ],
+						Html::rawElement(
+							'div',
+							[ 'class' => 'cdx-text-input' ],
+							Html::element( 'input', [
+								'id' => $id,
+								'class' => 'cdx-text-input__input ext-medcalc-date',
+								'type' => 'date',
+								'min' => '0001-01-01',
+								'max' => '9999-12-31',
+							] )
+						)
+					);
+				break;
+
 			default:
 				$control = Html::rawElement(
 					'div',

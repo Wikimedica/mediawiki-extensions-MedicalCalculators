@@ -1,0 +1,89 @@
+{
+	"schema": 1,
+	"id": "pregnancy-dating",
+	"title": {
+		"fr": "Datation de la grossesse selon la date des dernières menstruations"
+	},
+	"description": {
+		"fr": "Date prévue d'accouchement (280 jours après le premier jour des dernières menstruations) et âge gestationnel aujourd'hui."
+	},
+	"inputs": [
+		{
+			"name": "lmp",
+			"type": "date",
+			"label": {
+				"fr": "Premier jour des dernières menstruations"
+			}
+		}
+	],
+	"outputs": [
+		{
+			"name": "edd",
+			"type": "date",
+			"label": {
+				"fr": "Date prévue d'accouchement"
+			},
+			"formula": "lmp + 280"
+		},
+		{
+			"name": "weeks",
+			"label": {
+				"fr": "Âge gestationnel"
+			},
+			"formula": "floor((today - lmp) / 7)",
+			"decimals": 0,
+			"units": [
+				{
+					"code": "semaines"
+				}
+			]
+		},
+		{
+			"name": "days",
+			"label": {
+				"fr": "et"
+			},
+			"formula": "today - lmp - weeks * 7",
+			"decimals": 0,
+			"units": [
+				{
+					"code": "jours"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"lmp": "2024-01-01",
+				"today": "2024-04-15"
+			},
+			"expect": {
+				"edd": "2024-10-07",
+				"weeks": 15,
+				"days": 0
+			}
+		},
+		{
+			"inputs": {
+				"lmp": "2024-01-01",
+				"today": "2024-04-18"
+			},
+			"expect": {
+				"weeks": 15,
+				"days": 3
+			}
+		},
+		{
+			"inputs": {
+				"lmp": "2023-03-10",
+				"today": "2023-12-15"
+			},
+			"expect": {
+				"edd": "2023-12-15",
+				"weeks": 40,
+				"days": 0
+			}
+		}
+	]
+}

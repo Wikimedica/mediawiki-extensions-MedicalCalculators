@@ -49,6 +49,9 @@ class ExpressionParser {
 		'min' => [ 1, null ],
 		'max' => [ 1, null ],
 		'if' => [ 3, 3 ],
+		'date' => [ 3, 3 ],
+		'years' => [ 2, 2 ],
+		'months' => [ 2, 2 ],
 		'sum' => [ 1, 1 ],
 		'mean' => [ 1, 1 ],
 		'count' => [ 1, 1 ],
@@ -87,12 +90,19 @@ class ExpressionParser {
 	}
 
 	/**
+	 * Variable every calculator has: the date of the day, as a day number
+	 * (see DateMath). In a test it is given like an input.
+	 */
+	public const TODAY = 'today';
+
+	/**
 	 * Whether a word may be used as a variable name: lowercase ASCII letters,
 	 * digits and underscores, starting with a letter, and neither a keyword
 	 * nor a function name.
 	 */
 	public static function isValidVariableName( string $name ): bool {
 		return preg_match( '/^[a-z][a-z0-9_]*$/', $name ) === 1
+			&& $name !== self::TODAY
 			&& !in_array( $name, self::KEYWORDS, true )
 			&& !isset( self::FUNCTIONS[$name] );
 	}

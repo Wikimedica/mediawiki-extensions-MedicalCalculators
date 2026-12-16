@@ -49,6 +49,9 @@
 					},
 					{
 						"$ref": "#/$defs/choiceInput"
+					},
+					{
+						"$ref": "#/$defs/dateInput"
 					}
 				]
 			}
@@ -339,6 +342,46 @@
 				}
 			}
 		},
+		"dateInput": {
+			"description": "A date picked in a calendar. Its variable is a day number: the count of days since 1970-01-01, so that dates can be subtracted and days added to a date.",
+			"type": "object",
+			"required": [
+				"name",
+				"type",
+				"label"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"type": {
+					"const": "date"
+				},
+				"label": {
+					"$ref": "#/$defs/text"
+				},
+				"help": {
+					"$ref": "#/$defs/text"
+				},
+				"heading": {
+					"description": "Heading shown above this input; it starts a group of inputs that runs up to the next input with a heading.",
+					"$ref": "#/$defs/text"
+				},
+				"codes": {
+					"$ref": "#/$defs/codes"
+				},
+				"showIf": {
+					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
+					"type": "string"
+				},
+				"repeat": {
+					"description": "Name of a group of consecutive inputs the reader can add rows of. A repeated input has one value per row; formulas reach it through sum(), mean(), count(), smallest() and largest(), whose argument is evaluated for each row. It cannot have showIf or bands.",
+					"type": "string",
+					"pattern": "^[a-z][a-z0-9_]*$"
+				}
+			}
+		},
 		"output": {
 			"type": "object",
 			"required": [
@@ -357,7 +400,7 @@
 					"$ref": "#/$defs/codes"
 				},
 				"formula": {
-					"description": "Expression over the inputs and the preceding outputs. Without a formula the output is the sum of all boolean and choice inputs.",
+					"description": "Expression over the inputs and the preceding outputs. Without a formula the output is the sum of all boolean and choice inputs. The variable today is the day number of the current date; years(from, to), months(from, to) and date(year, month, day) work on day numbers.",
 					"type": "string"
 				},
 				"decimals": {
@@ -468,10 +511,11 @@
 					}
 				},
 				"type": {
-					"description": "\"number\" (default): a value computed by a formula or a sum of points, interpreted by ranges with bounds. \"text\": the output is the first range whose \"when\" condition is true; it has no formula, decimals or units, and its value (for tests and later outputs) is the 1-based number of that range.",
+					"description": "\"number\" (default): a value computed by a formula or a sum of points, interpreted by ranges with bounds. \"text\": the output is the first range whose \"when\" condition is true; it has no formula, decimals or units, and its value (for tests and later outputs) is the 1-based number of that range. \"date\": the formula, which is required, yields a day number that is displayed as a date; it has no decimals, units or ranges.",
 					"enum": [
 						"number",
-						"text"
+						"text",
+						"date"
 					],
 					"default": "number"
 				}
@@ -485,21 +529,52 @@
 			"additionalProperties": false,
 			"properties": {
 				"inputs": {
-					"description": "Input name => value: a number in the canonical unit, 1 or 0 for a boolean, the points of an option for a choice; for a repeated input, the list of its values, one per row. A boolean left out is unchecked.",
+					"description": "Input name => value: a number in the canonical unit, 1 or 0 for a boolean, the points of an option for a choice, a date (YYYY-MM-DD) for a date; for a repeated input, the list of its values, one per row. A boolean left out is unchecked. The key \"today\" sets the date the test is deemed to run on, for formulas that use today. In the validated definition the API serves, dates are day numbers.",
 					"type": "object",
 					"additionalProperties": {
 						"oneOf": [
-							{ "type": "number" },
-							{ "type": "array", "minItems": 1, "items": { "type": "number" } }
+							{
+								"type": "number"
+							},
+							{
+								"description": "A date, YYYY-MM-DD.",
+								"type": "string",
+								"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+							},
+							{
+								"type": "array",
+								"minItems": 1,
+								"items": {
+									"oneOf": [
+										{
+											"type": "number"
+										},
+										{
+											"description": "A date, YYYY-MM-DD.",
+											"type": "string",
+											"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+										}
+									]
+								}
+							}
 						]
 					}
 				},
 				"expect": {
-					"description": "Output name => expected value, compared after rounding to the output's decimals.",
+					"description": "Output name => expected value, compared after rounding to the output's decimals. A date output is expected as a date (YYYY-MM-DD).",
 					"type": "object",
 					"minProperties": 1,
 					"additionalProperties": {
-						"type": "number"
+						"oneOf": [
+							{
+								"type": "number"
+							},
+							{
+								"description": "A date, YYYY-MM-DD.",
+								"type": "string",
+								"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+							}
+						]
 					}
 				}
 			}

@@ -44,7 +44,8 @@ class Calculator {
 	 *   bands the points of its value.
 	 */
 	resolveInputs( inputVariables ) {
-		const variables = {};
+		// The date of the day is a variable like another: the caller knows it.
+		const variables = { today: inputVariables.today === undefined ? null : inputVariables.today };
 		const visible = {};
 		const points = {};
 		const rows = this.getFilledRows( inputVariables );
@@ -166,15 +167,31 @@ class Calculator {
 					if ( input.type === 'boolean' ) {
 						return row ? input.points : 0;
 					}
-					return row === undefined || row === null ? null : Number( row );
+					return Calculator.toNumber( row );
 				} );
 			} else if ( input.type === 'boolean' ) {
 				variables[ input.name ] = value ? input.points : 0;
 			} else {
-				variables[ input.name ] = value === undefined || value === null ? null : Number( value );
+				variables[ input.name ] = Calculator.toNumber( value );
 			}
 		} );
+		// The day the test is deemed to run on.
+		variables.today = Calculator.toNumber( inputs.today );
 		return variables;
+	}
+
+	/**
+	 * A value of a test as a number. The server sends dates as day numbers;
+	 * a definition read as it was written has them as YYYY-MM-DD.
+	 *
+	 * @param {number|string|null|undefined} value
+	 * @return {number|null}
+	 */
+	static toNumber( value ) {
+		if ( value === undefined || value === null ) {
+			return null;
+		}
+		return typeof value === 'string' ? expression.parseDate( value ) : Number( value );
 	}
 
 	/**
@@ -238,7 +255,7 @@ class Calculator {
 		this.definition.tests.forEach( ( test, i ) => {
 			const results = this.compute( this.getVariablesForTest( test.inputs ) );
 			Object.keys( test.expect ).forEach( ( name ) => {
-				const expected = expression.round( Number( test.expect[ name ] ), decimals[ name ] );
+				const expected = expression.round( Calculator.toNumber( test.expect[ name ] ), decimals[ name ] );
 				const actual = results[ name ].value;
 				if ( actual === null || actual !== expected ) {
 					failures.push( { test: i + 1, output: name, expected: expected, actual: actual } );
@@ -252,7 +269,7 @@ class Calculator {
 		let sum = 0;
 		this.definition.inputs.forEach( ( input ) => {
 			const banded = !!input.bands;
-			if ( input.repeat !== undefined || !visible[ input.name ] || ( input.type === 'number' && !banded ) ) {
+			if ( input.repeat !== undefined || !visible[ input.name ] || ( input.type !== 'boolean' && input.type !== 'choice' && !banded ) ) {
 				return;
 			}
 			const value = variables[ input.name + ( banded ? '_points' : '' ) ];

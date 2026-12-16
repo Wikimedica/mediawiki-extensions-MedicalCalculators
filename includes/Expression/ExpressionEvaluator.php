@@ -181,6 +181,27 @@ class ExpressionEvaluator {
 					throw new ExpressionException( ExpressionException::DOMAIN, 'invalid number of decimals' );
 				}
 				return self::round( $x, (int)$decimals );
+			case 'date':
+				foreach ( $values as $value ) {
+					if ( floor( $value ) != $value || abs( $value ) > 9999 ) {
+						throw new ExpressionException( ExpressionException::DOMAIN, 'no such date' );
+					}
+				}
+				$days = DateMath::toDays( (int)$values[0], (int)$values[1], (int)$values[2] );
+				if ( $days === null ) {
+					throw new ExpressionException( ExpressionException::DOMAIN, 'no such date' );
+				}
+				return (float)$days;
+			case 'years':
+			case 'months':
+				foreach ( $values as $value ) {
+					if ( abs( $value ) > DateMath::MAX_DAYS ) {
+						throw new ExpressionException( ExpressionException::DOMAIN, 'date out of range' );
+					}
+				}
+				$from = (int)floor( $values[0] );
+				$to = (int)floor( $values[1] );
+				return (float)( $name === 'years' ? DateMath::years( $from, $to ) : DateMath::months( $from, $to ) );
 			case 'min':
 				return min( $values );
 			case 'max':

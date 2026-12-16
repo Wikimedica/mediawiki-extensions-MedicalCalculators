@@ -23,6 +23,9 @@ const FUNCTIONS = {
 	min: [ 1, null ],
 	max: [ 1, null ],
 	if: [ 3, 3 ],
+	date: [ 3, 3 ],
+	years: [ 2, 2 ],
+	months: [ 2, 2 ],
 	sum: [ 1, 1 ],
 	mean: [ 1, 1 ],
 	count: [ 1, 1 ],
@@ -399,6 +402,98 @@ function evaluateBinary( operator, left, right, variables ) {
 	throw new ExpressionError( 'syntax', 'invalid syntax tree' );
 }
 
+/*
+ * Calendar arithmetic on day numbers; mirrors includes/Expression/DateMath.php.
+ *
+ * A date is a number: the count of days since 1970-01-01 in the proleptic
+ * Gregorian calendar, with no time of day and no time zone.
+ */
+
+/** Day numbers further than this from 1970 are refused. */
+const MAX_DAYS = 10000000;
+
+function daysInMonth( year, month ) {
+	if ( month === 2 ) {
+		return ( year % 4 === 0 && ( year % 100 !== 0 || year % 400 === 0 ) ) ? 29 : 28;
+	}
+	return [ 4, 6, 9, 11 ].includes( month ) ? 30 : 31;
+}
+
+/**
+ * @param {number} year
+ * @param {number} month 1 to 12
+ * @param {number} day
+ * @return {number|null} Day number; null when there is no such date.
+ */
+function dateToDays( year, month, day ) {
+	if ( year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysInMonth( year, month ) ) {
+		return null;
+	}
+	const y = month <= 2 ? year - 1 : year;
+	const era = Math.floor( y / 400 );
+	const yearOfEra = y - era * 400;
+	const dayOfYear = Math.floor( ( 153 * ( month + ( month > 2 ? -3 : 9 ) ) + 2 ) / 5 ) + day - 1;
+	const dayOfEra = yearOfEra * 365 + Math.floor( yearOfEra / 4 ) - Math.floor( yearOfEra / 100 ) + dayOfYear;
+	return era * 146097 + dayOfEra - 719468;
+}
+
+/**
+ * @param {number} days Day number.
+ * @return {number[]} [ year, month, day ]
+ */
+function daysToDate( days ) {
+	const z = days + 719468;
+	const era = Math.floor( z / 146097 );
+	const dayOfEra = z - era * 146097;
+	const yearOfEra = Math.floor( (
+		dayOfEra - Math.floor( dayOfEra / 1460 ) + Math.floor( dayOfEra / 36524 ) - Math.floor( dayOfEra / 146096 )
+	) / 365 );
+	const dayOfYear = dayOfEra - ( 365 * yearOfEra + Math.floor( yearOfEra / 4 ) - Math.floor( yearOfEra / 100 ) );
+	const mp = Math.floor( ( 5 * dayOfYear + 2 ) / 153 );
+	const day = dayOfYear - Math.floor( ( 153 * mp + 2 ) / 5 ) + 1;
+	const month = mp < 10 ? mp + 3 : mp - 9;
+	return [ yearOfEra + era * 400 + ( month <= 2 ? 1 : 0 ), month, day ];
+}
+
+/**
+ * @param {string} text Date written YYYY-MM-DD.
+ * @return {number|null} Day number; null when the text is not a date.
+ */
+function parseDate( text ) {
+	const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec( text );
+	return match ? dateToDays( Number( match[ 1 ] ), Number( match[ 2 ] ), Number( match[ 3 ] ) ) : null;
+}
+
+/**
+ * Complete calendar months from one date to another: a month is complete on
+ * the day that bears the same number as the starting day.
+ *
+ * @param {number} from Day number.
+ * @param {number} to Day number.
+ * @return {number} Negative when the second date is the earlier one.
+ */
+function monthsBetween( from, to ) {
+	if ( to < from ) {
+		// Not -monthsBetween(): that would give a negative zero.
+		return 0 - monthsBetween( to, from );
+	}
+	const a = daysToDate( from );
+	const b = daysToDate( to );
+	return ( b[ 0 ] - a[ 0 ] ) * 12 + ( b[ 1 ] - a[ 1 ] ) - ( b[ 2 ] < a[ 2 ] ? 1 : 0 );
+}
+
+/**
+ * Complete years from one date to another, the way an age is counted.
+ *
+ * @param {number} from Day number.
+ * @param {number} to Day number.
+ * @return {number}
+ */
+function yearsBetween( from, to ) {
+	const months = monthsBetween( from, to );
+	return months < 0 ? 0 - Math.floor( -months / 12 ) : Math.floor( months / 12 );
+}
+
 /**
  * Names of the variables a syntax tree refers to.
  *
@@ -515,6 +610,25 @@ function evaluateCall( name, args, variables ) {
 			}
 			return round( x, decimals );
 		}
+		case 'date': {
+			if ( values.some( ( value ) => Math.floor( value ) !== value || Math.abs( value ) > 9999 ) ) {
+				throw new ExpressionError( 'domain', 'no such date' );
+			}
+			const days = dateToDays( values[ 0 ], values[ 1 ], values[ 2 ] );
+			if ( days === null ) {
+				throw new ExpressionError( 'domain', 'no such date' );
+			}
+			return days;
+		}
+		case 'years':
+		case 'months': {
+			if ( values.some( ( value ) => Math.abs( value ) > MAX_DAYS ) ) {
+				throw new ExpressionError( 'domain', 'date out of range' );
+			}
+			const from = Math.floor( values[ 0 ] );
+			const to = Math.floor( values[ 1 ] );
+			return name === 'years' ? yearsBetween( from, to ) : monthsBetween( from, to );
+		}
 		case 'min':
 			return Math.min( ...values );
 		case 'max':
@@ -524,4 +638,6 @@ function evaluateCall( name, args, variables ) {
 	throw new ExpressionError( 'unknown-function', 'unknown function "' + name + '"' );
 }
 
-module.exports = { ExpressionError, AGGREGATES, parse, evaluate, getVariables, round };
+module.exports = {
+	ExpressionError, AGGREGATES, parse, evaluate, getVariables, round, dateToDays, daysToDate, parseDate
+};
