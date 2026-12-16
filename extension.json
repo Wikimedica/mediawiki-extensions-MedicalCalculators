@@ -1,6 +1,6 @@
 {
 	"name": "MedicalCalculators",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"author": [
 		"[https://wikimedi.ca/wiki/Utilisateur:Antoine_Mercier-Linteau Antoine Mercier-Linteau]"
 	],
@@ -17,12 +17,27 @@
 	"HookHandlers": {
 		"main": {
 			"class": "MediaWiki\\Extension\\MedicalCalculators\\Hooks",
-			"services": [ "MainConfig", "ContentLanguage", "ConnectionProvider" ]
+			"services": [
+				"MainConfig",
+				"ContentLanguage",
+				"ConnectionProvider"
+			]
 		}
 	},
 	"Hooks": {
 		"ParserFirstCallInit": "main",
 		"MultiContentSave": "main"
+	},
+	"APIModules": {
+		"medicalcalculator": {
+			"class": "MediaWiki\\Extension\\MedicalCalculators\\Api\\ApiMedicalCalculator",
+			"services": [
+				"ConnectionProvider",
+				"TitleFactory",
+				"RevisionLookup",
+				"ParserOutputAccess"
+			]
+		}
 	},
 	"config": {
 		"MedicalCalculatorsDefaultUnitSystem": {
@@ -58,7 +73,9 @@
 				"ext.medicalCalculators/expression.js",
 				{
 					"name": "ext.medicalCalculators/config.json",
-					"config": [ "MedicalCalculatorsDefaultUnitSystem" ]
+					"config": [
+						"MedicalCalculatorsDefaultUnitSystem"
+					]
 				}
 			],
 			"messages": [

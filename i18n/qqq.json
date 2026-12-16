@@ -57,5 +57,13 @@
 	"medicalcalculators-error-test-output": "Error in a calculator definition.\n* $1 - number of the test\n* $2 - name of the input or output",
 	"medicalcalculators-error-test-value": "Error in a calculator definition.\n* $1 - number of the test\n* $2 - name of the input or output",
 	"medicalcalculators-error-test-failed": "Error in a calculator definition.\n* $1 - number of the test\n* $2 - name of the output\n* $3 - expected value\n* $4 - computed value",
-	"medicalcalculators-error-test-no-result": "Error in a calculator definition.\n* $1 - number of the test\n* $2 - name of the output\n* $3 - expected value"
+	"medicalcalculators-error-test-no-result": "Error in a calculator definition.\n* $1 - number of the test\n* $2 - name of the output\n* $3 - expected value",
+	"apihelp-medicalcalculator-summary": "{{doc-apihelp-summary|medicalcalculator}}",
+	"apihelp-medicalcalculator-extended-description": "{{doc-apihelp-extended-description|medicalcalculator}}",
+	"apihelp-medicalcalculator-param-id": "{{doc-apihelp-param|medicalcalculator|id}}",
+	"apihelp-medicalcalculator-example-list": "{{doc-apihelp-example|medicalcalculator}}",
+	"apihelp-medicalcalculator-example-id": "{{doc-apihelp-example|medicalcalculator}}",
+	"apierror-medicalcalculators-unknown": "{{doc-apierror}}\n* $1 - the identifier asked for",
+	"apierror-medicalcalculators-notapproved": "{{doc-apierror}}\n* $1 - title of the page",
+	"apierror-medicalcalculators-notinrevision": "{{doc-apierror}}\n* $1 - the identifier asked for"
 }

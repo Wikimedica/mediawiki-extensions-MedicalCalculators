@@ -34,6 +34,8 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 	private const DATA_IDS = 'medicalcalculators-ids';
 	/** ParserOutput extension data: ids of the calculators defined in the page itself. */
 	private const DATA_LOCAL_IDS = 'medicalcalculators-local-ids';
+	/** ParserOutput extension data: definition of each valid calculator defined in the page, by id. */
+	public const DATA_DEFINITIONS = 'medicalcalculators-definitions';
 	/** ParserOutput extension data: number of calculators rendered so far. */
 	private const DATA_COUNT = 'medicalcalculators-count';
 	/** ParserOutput extension data: set when a calculator defined in the page is invalid. */
@@ -188,6 +190,10 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 			// calculator: a page that merely transcludes it gets neither.
 			$output->setUnsortedPageProperty( CalculatorLookup::getPropertyName( $normalised['id'] ) );
 			$parser->addTrackingCategory( 'medicalcalculators-tracking-category' );
+			// What the API serves.
+			$definitions = $output->getExtensionData( self::DATA_DEFINITIONS ) ?? [];
+			$definitions[$normalised['id']] = self::withoutMarkers( $parser, $normalised );
+			$output->setExtensionData( self::DATA_DEFINITIONS, $definitions );
 		}
 
 		if ( $errors ) {
@@ -207,6 +213,40 @@ class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
 			$this->config->get( 'MedicalCalculatorsBoxClass' )
 		);
 		return $renderer->render( $parser, $frame, $normalised, $instance, $withAnchor, $isLocal ? null : $origin );
+	}
+
+	/**
+	 * A definition as it can be kept beyond this parse.
+	 *
+	 * Texts that come from template arguments hold strip markers where an
+	 * extension tag such as <ref> stood. They mean nothing outside of this
+	 * parse: they are removed, and so are the texts left empty.
+	 *
+	 * @param Parser $parser
+	 * @param array $value
+	 * @return array
+	 */
+	private static function withoutMarkers( Parser $parser, array $value ): array {
+		$stripState = $parser->getStripState();
+		foreach ( $value as $key => $item ) {
+			if ( is_array( $item ) ) {
+				$item = self::withoutMarkers( $parser, $item );
+				if ( !$item && $value[$key] ) {
+					unset( $value[$key] );
+					continue;
+				}
+				$value[$key] = $item;
+			} elseif ( is_string( $item ) ) {
+				$clean = trim( $stripState->killMarkers( $item ) );
+				if ( $clean === '' && $item !== '' ) {
+					unset( $value[$key] );
+					continue;
+				}
+				$value[$key] = $clean === trim( $item ) ? $item : $clean;
+			}
+		}
+
+		return $value;
 	}
 
 	/**

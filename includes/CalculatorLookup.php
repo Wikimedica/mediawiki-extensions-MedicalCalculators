@@ -3,6 +3,8 @@
 namespace MediaWiki\Extension\MedicalCalculators;
 
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\IExpression;
+use Wikimedia\Rdbms\LikeValue;
 
 /**
  * Finds the page that defines a calculator.
@@ -41,5 +43,31 @@ class CalculatorLookup {
 			->fetchField();
 
 		return $pageId === false ? null : (int)$pageId;
+	}
+
+	/**
+	 * @return int[] Identifier of the page defining each calculator, by
+	 *  calculator identifier, in alphabetical order.
+	 */
+	public function getAll(): array {
+		$dbr = $this->dbProvider->getReplicaDatabase();
+		$rows = $dbr->newSelectQueryBuilder()
+			->select( [ 'pp_propname', 'pp_page' ] )
+			->from( 'page_props' )
+			->where( $dbr->expr(
+				'pp_propname',
+				IExpression::LIKE,
+				new LikeValue( self::PROPERTY_PREFIX, $dbr->anyString() )
+			) )
+			->orderBy( [ 'pp_propname', 'pp_page' ] )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$pages = [];
+		foreach ( $rows as $row ) {
+			$pages[substr( $row->pp_propname, strlen( self::PROPERTY_PREFIX ) )] ??= (int)$row->pp_page;
+		}
+
+		return $pages;
 	}
 }

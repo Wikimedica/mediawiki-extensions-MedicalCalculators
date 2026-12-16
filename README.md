@@ -162,9 +162,27 @@ cannot be saved. The pages that define calculators are also in the tracking
 category; pages that merely transclude one get neither the property nor the
 category.
 
+## API
+
+`action=medicalcalculator` serves calculators to the tools that run them
+outside of the wiki.
+
+- `api.php?action=medicalcalculator` lists the calculators of the wiki
+  (identifier and defining page).
+- `api.php?action=medicalcalculator&id=<identifier>` returns the definition
+  as validated when the page was saved (inputs, formulas, interpretation,
+  embedded tests), with the page, the revision it comes from and whether
+  that revision is an approved one.
+
+When the ApprovedRevs extension manages the page, the definition is the one
+of the approved revision, never of a later unreviewed edit; a page without
+an approved revision gets the error `notapproved`. Texts are the wikitext
+the author wrote, without the references: the rendered page and its raw
+wikitext are available from `action=parse` and `action=query`. Reading
+follows the read permission of the page.
+
 ## Not there yet
 
-- The API module serving the definition of the approved revision.
 - Structured references.
 - TemplateData for the wrapper template; visual editor support.
 - FHIR export.
