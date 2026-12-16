@@ -88,11 +88,25 @@ class Renderer {
 			$this->renderInputs( $definition['inputs'] )
 		);
 
-		$outputs = '';
+		// An inline output joins the line of the output displayed before it.
+		$lines = [];
 		foreach ( $definition['outputs'] as $output ) {
-			if ( !$output['hidden'] ) {
-				$outputs .= $this->renderOutput( $output );
+			if ( $output['hidden'] ) {
+				continue;
 			}
+			if ( ( $output['inline'] ?? false ) && $lines ) {
+				$lines[count( $lines ) - 1][] = $this->renderOutput( $output );
+			} else {
+				$lines[] = [ $this->renderOutput( $output ) ];
+			}
+		}
+		$outputs = '';
+		foreach ( $lines as $line ) {
+			$outputs .= count( $line ) === 1 ? $line[0] : Html::rawElement(
+				'div',
+				[ 'class' => 'ext-medcalc-output-line' ],
+				implode( '', $line )
+			);
 		}
 		$html .= Html::rawElement( 'div', [ 'class' => 'ext-medcalc-outputs', 'aria-live' => 'polite' ], $outputs );
 

@@ -120,6 +120,8 @@ not a second definition.
   `today=YYYY-MM-DD` sets the day the test is deemed to run on: a test of a
   formula that uses `today` has no result without it. Dates have no time of
   day and no time zone.
+- `outputN_inline = yes` displays an output on the line of the output before
+  it: "15 weeks" "and 3 days".
 - `outputN_type = text` makes an output a conclusion chosen by conditions:
   the first range whose `outputN_rangeK_when` is true is displayed; the last
   range may have no condition and is then the "otherwise" case. While a

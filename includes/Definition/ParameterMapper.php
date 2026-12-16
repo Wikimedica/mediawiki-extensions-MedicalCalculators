@@ -29,6 +29,7 @@ namespace MediaWiki\Extension\MedicalCalculators\Definition;
  *   inputN_loinc, inputN_snomed
  *
  *   outputN_name, outputN_label, outputN_formula, outputN_decimals, outputN_hidden, outputN_hide_value
+ *   outputN_inline               the output is displayed on the line of the output before it
  *   outputN_unit, outputN_unit_system, outputN_unit_decimals
  *   outputN_unitK, outputN_unitK_system, outputN_unitK_factor, outputN_unitK_offset, outputN_unitK_decimals
  *   outputN_rangeK_max, outputN_rangeK_below, outputN_rangeK_label, outputN_rangeK_level
@@ -175,6 +176,8 @@ class ParameterMapper {
 			$output['hidden'] = $this->boolean( $name, $value );
 		} elseif ( $field === 'hide_value' ) {
 			$output['hideValue'] = $this->boolean( $name, $value );
+		} elseif ( $field === 'inline' ) {
+			$output['inline'] = $this->boolean( $name, $value );
 		} elseif ( preg_match( '/^unit([0-9]*)_decimals$/', $field, $m ) ) {
 			$output['units'][$m[1] === '' ? 1 : (int)$m[1]]['decimals'] = $this->integer( $name, $value );
 		} elseif ( preg_match( '/^range([0-9]+)_(max|below)$/', $field, $m ) ) {

@@ -419,6 +419,11 @@
 					"type": "boolean",
 					"default": false
 				},
+				"inline": {
+					"description": "Display the output on the line of the output before it, as in \"15 weeks\" \"and 3 days\". Not for a text output.",
+					"type": "boolean",
+					"default": false
+				},
 				"units": {
 					"description": "Units the value can be entered or displayed in. The first one is the canonical unit: the one formulas, limits, ranges and tests are expressed in.",
 					"type": "array",

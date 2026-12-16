@@ -404,4 +404,15 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		unset( $broken['outputs'][1]['formula'] );
 		$this->assertContains( [ 'no-points', 'output2' ], $this->validate( $broken )[1] );
 	}
+
+	public function testInlineOutput() {
+		$definition = self::load( 'pregnancy-dating' );
+		[ $normalised, $errors ] = $this->validate( $definition );
+		$this->assertSame( [], $errors );
+		$this->assertTrue( $normalised['outputs'][2]['inline'] );
+		$this->assertArrayNotHasKey( 'inline', $normalised['outputs'][1] );
+
+		$definition['outputs'][2]['inline'] = 'yes';
+		$this->assertContains( [ 'invalid', 'output3', 'inline' ], $this->validate( $definition )[1] );
+	}
 }

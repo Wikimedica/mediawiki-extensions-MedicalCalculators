@@ -56,11 +56,11 @@ class DefinitionValidator {
 		'date' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes' ],
 	];
 	public const OUTPUT_TYPES = [ 'number', 'text', 'date' ];
-	private const DATE_OUTPUT_KEYS = [ 'name', 'type', 'label', 'formula', 'hidden', 'codes' ];
+	private const DATE_OUTPUT_KEYS = [ 'name', 'type', 'label', 'formula', 'hidden', 'inline', 'codes' ];
 	private const TEXT_OUTPUT_KEYS = [ 'name', 'type', 'label', 'hidden', 'ranges', 'codes' ];
 	/** Suffix of the variable holding the points a banded number is worth. */
 	public const POINTS_SUFFIX = '_points';
-	private const OUTPUT_KEYS = [ 'name', 'type', 'label', 'formula', 'decimals', 'hidden', 'hideValue', 'units', 'ranges', 'codes' ];
+	private const OUTPUT_KEYS = [ 'name', 'type', 'label', 'formula', 'decimals', 'hidden', 'hideValue', 'inline', 'units', 'ranges', 'codes' ];
 
 	/** @var array[] */
 	private array $errors = [];
@@ -388,8 +388,21 @@ class DefinitionValidator {
 		}
 		$normalised['hidden'] = ( $output['hidden'] ?? false ) === true;
 		$normalised['hideValue'] = false;
+		$this->inline( $normalised, $output, $where );
 
 		return $normalised;
+	}
+
+	/**
+	 * An inline output is displayed on the line of the output before it:
+	 * "15 weeks" "and 3 days".
+	 */
+	private function inline( array &$normalised, array $output, string $where ): void {
+		if ( isset( $output['inline'] ) && !is_bool( $output['inline'] ) ) {
+			$this->errors[] = [ 'invalid', $where, 'inline' ];
+		} elseif ( $output['inline'] ?? false ) {
+			$normalised['inline'] = true;
+		}
 	}
 
 	private function level( array &$normalised, array $range, string $where ): void {
@@ -450,6 +463,7 @@ class DefinitionValidator {
 			$this->errors[] = [ 'missing', $where, 'ranges' ];
 		}
 		$normalised['hideValue'] = ( $output['hideValue'] ?? false ) === true;
+		$this->inline( $normalised, $output, $where );
 
 		$this->units( $normalised, $output, $where, true );
 

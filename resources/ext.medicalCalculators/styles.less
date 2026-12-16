@@ -190,6 +190,20 @@
 		border-radius: @ext-medcalc-border-radius;
 	}
 
+	// Outputs sharing a line: "15 weeks" "and 3 days".
+	&-output-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 @spacing-50;
+		margin-bottom: @spacing-50;
+
+		&:last-child,
+		.ext-medcalc-output {
+			margin-bottom: 0;
+		}
+	}
+
 	&-output {
 		margin-bottom: @spacing-50;
 
