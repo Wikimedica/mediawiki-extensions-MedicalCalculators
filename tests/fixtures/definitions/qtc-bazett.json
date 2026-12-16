@@ -1,0 +1,129 @@
+{
+	"schema": 1,
+	"id": "qtc-bazett",
+	"title": {
+		"fr": "QT corrigé (formule de Bazett)",
+		"en": "Corrected QT (Bazett)"
+	},
+	"notes": {
+		"fr": "* Ne pas appliquer de correction si le rythme est de 60 bpm."
+	},
+	"inputs": [
+		{
+			"name": "qt",
+			"label": {
+				"fr": "Intervalle QT"
+			},
+			"units": [
+				{
+					"code": "ms"
+				}
+			],
+			"min": 100,
+			"max": 1000,
+			"warnMin": 200,
+			"warnMax": 700,
+			"codes": [
+				{
+					"system": "http://loinc.org",
+					"code": "8634-8"
+				}
+			]
+		},
+		{
+			"name": "hr",
+			"label": {
+				"fr": "Fréquence cardiaque"
+			},
+			"units": [
+				{
+					"code": "/min"
+				}
+			],
+			"min": 20,
+			"max": 300
+		},
+		{
+			"name": "female",
+			"type": "boolean",
+			"label": {
+				"fr": "Sexe féminin"
+			},
+			"points": 1
+		}
+	],
+	"outputs": [
+		{
+			"name": "qtc",
+			"label": {
+				"fr": "QT corrigé"
+			},
+			"formula": "qt / sqrt(60 / hr)",
+			"decimals": 0,
+			"units": [
+				{
+					"code": "ms"
+				}
+			],
+			"ranges": [
+				{
+					"below": 350,
+					"label": {
+						"fr": "QT court"
+					},
+					"level": "warning"
+				},
+				{
+					"max": "if(female, 460, 440)",
+					"label": {
+						"fr": "Normal"
+					},
+					"level": "good"
+				},
+				{
+					"max": 500,
+					"label": {
+						"fr": "QT prolongé"
+					},
+					"level": "warning"
+				},
+				{
+					"label": {
+						"fr": "QT prolongé : risque accru de [[torsade de pointes]]"
+					},
+					"level": "danger"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"qt": 400,
+				"hr": 60
+			},
+			"expect": {
+				"qtc": 400
+			}
+		},
+		{
+			"inputs": {
+				"qt": 400,
+				"hr": 75
+			},
+			"expect": {
+				"qtc": 447
+			}
+		},
+		{
+			"inputs": {
+				"qt": 360,
+				"hr": 120,
+				"female": 1
+			},
+			"expect": {
+				"qtc": 509
+			}
+		}
+	]
+}

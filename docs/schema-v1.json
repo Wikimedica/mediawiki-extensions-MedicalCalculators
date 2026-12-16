@@ -1,0 +1,490 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://wikimedi.ca/schemas/medical-calculator/v1.json",
+	"title": "Medical calculator definition, version 1",
+	"description": "Informative description of the definitions the MedicalCalculators extension accepts. The normative validation is DefinitionValidator.php, which also checks what JSON Schema cannot express: unique names, formulas that parse and only use known variables, and embedded tests that pass.",
+	"type": "object",
+	"required": [
+		"schema",
+		"id",
+		"title",
+		"inputs",
+		"outputs",
+		"tests"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": 1
+		},
+		"id": {
+			"description": "Identifier of the calculator, unique in the wiki and stable across page renames.",
+			"type": "string",
+			"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+			"maxLength": 64
+		},
+		"title": {
+			"$ref": "#/$defs/text"
+		},
+		"description": {
+			"$ref": "#/$defs/text"
+		},
+		"notes": {
+			"$ref": "#/$defs/text"
+		},
+		"references": {
+			"description": "Sources of the whole calculator, as wikitext: <ref> tags holding citations.",
+			"$ref": "#/$defs/text"
+		},
+		"inputs": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"oneOf": [
+					{
+						"$ref": "#/$defs/numberInput"
+					},
+					{
+						"$ref": "#/$defs/booleanInput"
+					},
+					{
+						"$ref": "#/$defs/choiceInput"
+					}
+				]
+			}
+		},
+		"outputs": {
+			"description": "Computed in order; each output is a variable for the ones that follow.",
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"$ref": "#/$defs/output"
+			}
+		},
+		"tests": {
+			"description": "Cases the calculator must reproduce, ideally taken from the source publication. Run when the page is saved (PHP) and when the calculator loads (JavaScript).",
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"$ref": "#/$defs/test"
+			}
+		}
+	},
+	"$defs": {
+		"text": {
+			"description": "Text by language code. The wiki's content language is required; texts may contain wikitext.",
+			"type": "object",
+			"minProperties": 1,
+			"propertyNames": {
+				"pattern": "^[a-z]{2,3}$"
+			},
+			"additionalProperties": {
+				"type": "string",
+				"minLength": 1
+			}
+		},
+		"name": {
+			"description": "Variable name used in formulas. Function names and the words and, or, not, true, false are reserved.",
+			"type": "string",
+			"pattern": "^[a-z][a-z0-9_]*$"
+		},
+		"codes": {
+			"description": "Terminology codes (LOINC, SNOMED CT…), for FHIR consumers.",
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"type": "object",
+				"required": [
+					"system",
+					"code"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"system": {
+						"type": "string",
+						"minLength": 1
+					},
+					"code": {
+						"type": "string",
+						"minLength": 1
+					}
+				}
+			}
+		},
+		"numberInput": {
+			"description": "A number. Its variable is the entered value converted to the canonical unit.",
+			"type": "object",
+			"required": [
+				"name",
+				"label"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"type": {
+					"const": "number",
+					"default": "number"
+				},
+				"label": {
+					"$ref": "#/$defs/text"
+				},
+				"help": {
+					"$ref": "#/$defs/text"
+				},
+				"heading": {
+					"description": "Heading shown above this input; it starts a group of inputs that runs up to the next input with a heading.",
+					"$ref": "#/$defs/text"
+				},
+				"codes": {
+					"$ref": "#/$defs/codes"
+				},
+				"units": {
+					"description": "Units the value can be entered or displayed in. The first one is the canonical unit: the one formulas, limits, ranges and tests are expressed in.",
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"required": [
+							"code"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"code": {
+								"description": "UCUM code of the unit; also what is displayed.",
+								"type": "string",
+								"minLength": 1
+							},
+							"system": {
+								"description": "Unit system the unit belongs to. A reader's preferred system selects the unit displayed by default.",
+								"enum": [
+									"si",
+									"us"
+								]
+							},
+							"factor": {
+								"description": "canonical = displayed × factor + offset. Must be 1 for the first unit.",
+								"type": "number",
+								"default": 1
+							},
+							"offset": {
+								"description": "See factor. Must be 0 for the first unit.",
+								"type": "number",
+								"default": 0
+							}
+						}
+					}
+				},
+				"min": {
+					"description": "Smallest accepted value: anything below is refused.",
+					"type": "number"
+				},
+				"max": {
+					"description": "Largest accepted value.",
+					"type": "number"
+				},
+				"warnMin": {
+					"description": "Values below are accepted with a warning.",
+					"type": "number"
+				},
+				"warnMax": {
+					"description": "Values above are accepted with a warning.",
+					"type": "number"
+				},
+				"showIf": {
+					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
+					"type": "string"
+				},
+				"bands": {
+					"description": "Points the number is worth, by band: the first band whose bound admits the value (in the canonical unit) gives the points. They are added to an output without a formula, and are the variable <name>_points in formulas. Only the last band may have no bound.",
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"points"
+						],
+						"properties": {
+							"max": {
+								"description": "Value ≤ bound.",
+								"type": "number"
+							},
+							"below": {
+								"description": "Value < bound.",
+								"type": "number"
+							},
+							"points": {
+								"type": "number"
+							}
+						},
+						"not": {
+							"required": [
+								"max",
+								"below"
+							]
+						}
+					}
+				}
+			}
+		},
+		"booleanInput": {
+			"description": "A checkbox. Its variable is its points when checked, 0 otherwise.",
+			"type": "object",
+			"required": [
+				"name",
+				"type",
+				"label"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"type": {
+					"const": "boolean"
+				},
+				"label": {
+					"$ref": "#/$defs/text"
+				},
+				"help": {
+					"$ref": "#/$defs/text"
+				},
+				"heading": {
+					"description": "Heading shown above this input; it starts a group of inputs that runs up to the next input with a heading.",
+					"$ref": "#/$defs/text"
+				},
+				"codes": {
+					"$ref": "#/$defs/codes"
+				},
+				"points": {
+					"type": "number",
+					"default": 1
+				},
+				"showIf": {
+					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
+					"type": "string"
+				}
+			}
+		},
+		"choiceInput": {
+			"description": "One option among several. Its variable is the points of the selected option.",
+			"type": "object",
+			"required": [
+				"name",
+				"type",
+				"label",
+				"options"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"type": {
+					"const": "choice"
+				},
+				"label": {
+					"$ref": "#/$defs/text"
+				},
+				"help": {
+					"$ref": "#/$defs/text"
+				},
+				"heading": {
+					"description": "Heading shown above this input; it starts a group of inputs that runs up to the next input with a heading.",
+					"$ref": "#/$defs/text"
+				},
+				"codes": {
+					"$ref": "#/$defs/codes"
+				},
+				"options": {
+					"type": "array",
+					"minItems": 2,
+					"items": {
+						"type": "object",
+						"required": [
+							"label",
+							"points"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"label": {
+								"$ref": "#/$defs/text"
+							},
+							"points": {
+								"type": "number"
+							}
+						}
+					}
+				},
+				"showIf": {
+					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
+					"type": "string"
+				}
+			}
+		},
+		"output": {
+			"type": "object",
+			"required": [
+				"name",
+				"label"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"label": {
+					"$ref": "#/$defs/text"
+				},
+				"codes": {
+					"$ref": "#/$defs/codes"
+				},
+				"formula": {
+					"description": "Expression over the inputs and the preceding outputs. Without a formula the output is the sum of all boolean and choice inputs.",
+					"type": "string"
+				},
+				"decimals": {
+					"description": "Decimals the value is rounded to (half away from zero). Defaults to 0 without a formula, 1 with one.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 10
+				},
+				"hidden": {
+					"description": "An intermediate value, computed but not displayed.",
+					"type": "boolean",
+					"default": false
+				},
+				"hideValue": {
+					"description": "Show only the interpretation (ranges) of the output, not its number: for decision rules, whose value is a mere 0 or 1. Requires ranges.",
+					"type": "boolean",
+					"default": false
+				},
+				"units": {
+					"description": "Units the value can be entered or displayed in. The first one is the canonical unit: the one formulas, limits, ranges and tests are expressed in.",
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"required": [
+							"code"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"code": {
+								"description": "UCUM code of the unit; also what is displayed.",
+								"type": "string",
+								"minLength": 1
+							},
+							"system": {
+								"description": "Unit system the unit belongs to. A reader's preferred system selects the unit displayed by default.",
+								"enum": [
+									"si",
+									"us"
+								]
+							},
+							"factor": {
+								"description": "canonical = displayed × factor + offset. Must be 1 for the first unit.",
+								"type": "number",
+								"default": 1
+							},
+							"offset": {
+								"description": "See factor. Must be 0 for the first unit.",
+								"type": "number",
+								"default": 0
+							},
+							"decimals": {
+								"description": "Decimals displayed in this unit; defaults to the output's.",
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 10
+							}
+						}
+					}
+				},
+				"ranges": {
+					"description": "Interpretation of the value: the first range whose bound admits the rounded value applies.",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"label"
+						],
+						"additionalProperties": false,
+						"not": {
+							"required": [
+								"max",
+								"below"
+							]
+						},
+						"properties": {
+							"max": {
+								"description": "The range applies when value <= max. A number, or an expression over the inputs and outputs.",
+								"type": [
+									"number",
+									"string"
+								]
+							},
+							"below": {
+								"description": "The range applies when value < below.",
+								"type": [
+									"number",
+									"string"
+								]
+							},
+							"label": {
+								"$ref": "#/$defs/text"
+							},
+							"level": {
+								"enum": [
+									"neutral",
+									"good",
+									"warning",
+									"danger"
+								],
+								"default": "neutral"
+							},
+							"when": {
+								"description": "Text outputs only: expression over the inputs and the preceding outputs. Required on every range but the last, which is then the \"otherwise\" case. A condition that cannot be evaluated yet leaves the output without a result.",
+								"type": "string"
+							}
+						}
+					}
+				},
+				"type": {
+					"description": "\"number\" (default): a value computed by a formula or a sum of points, interpreted by ranges with bounds. \"text\": the output is the first range whose \"when\" condition is true; it has no formula, decimals or units, and its value (for tests and later outputs) is the 1-based number of that range.",
+					"enum": [
+						"number",
+						"text"
+					],
+					"default": "number"
+				}
+			}
+		},
+		"test": {
+			"type": "object",
+			"required": [
+				"expect"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"inputs": {
+					"description": "Input name => value: a number in the canonical unit, 1 or 0 for a boolean, the points of an option for a choice. A boolean left out is unchecked.",
+					"type": "object",
+					"additionalProperties": {
+						"type": "number"
+					}
+				},
+				"expect": {
+					"description": "Output name => expected value, compared after rounding to the output's decimals.",
+					"type": "object",
+					"minProperties": 1,
+					"additionalProperties": {
+						"type": "number"
+					}
+				}
+			}
+		}
+	}
+}

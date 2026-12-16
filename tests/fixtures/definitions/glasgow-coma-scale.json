@@ -1,0 +1,188 @@
+{
+	"schema": 1,
+	"id": "glasgow-coma-scale",
+	"title": {
+		"fr": "Échelle de coma de Glasgow"
+	},
+	"inputs": [
+		{
+			"name": "eye",
+			"type": "choice",
+			"label": {
+				"fr": "Ouverture des yeux"
+			},
+			"options": [
+				{
+					"label": {
+						"fr": "Aucune"
+					},
+					"points": 1
+				},
+				{
+					"label": {
+						"fr": "À la douleur"
+					},
+					"points": 2
+				},
+				{
+					"label": {
+						"fr": "À la parole"
+					},
+					"points": 3
+				},
+				{
+					"label": {
+						"fr": "Spontanée"
+					},
+					"points": 4
+				}
+			]
+		},
+		{
+			"name": "verbal",
+			"type": "choice",
+			"label": {
+				"fr": "Réponse verbale"
+			},
+			"options": [
+				{
+					"label": {
+						"fr": "Aucune"
+					},
+					"points": 1
+				},
+				{
+					"label": {
+						"fr": "Sons incompréhensibles"
+					},
+					"points": 2
+				},
+				{
+					"label": {
+						"fr": "Mots inappropriés"
+					},
+					"points": 3
+				},
+				{
+					"label": {
+						"fr": "Confuse"
+					},
+					"points": 4
+				},
+				{
+					"label": {
+						"fr": "Orientée"
+					},
+					"points": 5
+				}
+			]
+		},
+		{
+			"name": "motor",
+			"type": "choice",
+			"label": {
+				"fr": "Réponse motrice"
+			},
+			"options": [
+				{
+					"label": {
+						"fr": "Aucune"
+					},
+					"points": 1
+				},
+				{
+					"label": {
+						"fr": "Extension"
+					},
+					"points": 2
+				},
+				{
+					"label": {
+						"fr": "Flexion anormale"
+					},
+					"points": 3
+				},
+				{
+					"label": {
+						"fr": "Retrait"
+					},
+					"points": 4
+				},
+				{
+					"label": {
+						"fr": "Localise la douleur"
+					},
+					"points": 5
+				},
+				{
+					"label": {
+						"fr": "Obéit aux ordres"
+					},
+					"points": 6
+				}
+			]
+		}
+	],
+	"outputs": [
+		{
+			"name": "gcs",
+			"label": {
+				"fr": "Score de Glasgow"
+			},
+			"decimals": 0,
+			"ranges": [
+				{
+					"max": 8,
+					"label": {
+						"fr": "Atteinte grave"
+					},
+					"level": "danger"
+				},
+				{
+					"max": 12,
+					"label": {
+						"fr": "Atteinte modérée"
+					},
+					"level": "warning"
+				},
+				{
+					"label": {
+						"fr": "Atteinte légère"
+					}
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"eye": 4,
+				"verbal": 5,
+				"motor": 6
+			},
+			"expect": {
+				"gcs": 15
+			}
+		},
+		{
+			"inputs": {
+				"eye": 1,
+				"verbal": 1,
+				"motor": 1
+			},
+			"expect": {
+				"gcs": 3
+			}
+		},
+		{
+			"inputs": {
+				"eye": 2,
+				"verbal": 2,
+				"motor": 4
+			},
+			"expect": {
+				"gcs": 8
+			}
+		}
+	]
+}

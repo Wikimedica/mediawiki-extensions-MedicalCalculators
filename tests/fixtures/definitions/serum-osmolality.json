@@ -1,0 +1,142 @@
+{
+	"schema": 1,
+	"id": "serum-osmolality",
+	"title": {
+		"fr": "Osmolalité sérique calculée et trou osmolaire"
+	},
+	"inputs": [
+		{
+			"name": "na",
+			"label": {
+				"fr": "Sodium"
+			},
+			"units": [
+				{
+					"code": "mmol/L"
+				}
+			],
+			"min": 90,
+			"max": 200
+		},
+		{
+			"name": "glucose",
+			"label": {
+				"fr": "Glucose"
+			},
+			"units": [
+				{
+					"code": "mmol/L",
+					"system": "si"
+				},
+				{
+					"code": "mg/dL",
+					"system": "us",
+					"factor": 0.0555
+				}
+			],
+			"min": 0.5,
+			"max": 100
+		},
+		{
+			"name": "urea",
+			"label": {
+				"fr": "Urée"
+			},
+			"units": [
+				{
+					"code": "mmol/L",
+					"system": "si"
+				},
+				{
+					"code": "mg/dL",
+					"system": "us",
+					"factor": 0.357
+				}
+			],
+			"min": 0.5,
+			"max": 100
+		},
+		{
+			"name": "measured",
+			"label": {
+				"fr": "Osmolalité mesurée"
+			},
+			"units": [
+				{
+					"code": "mOsm/kg"
+				}
+			],
+			"min": 150,
+			"max": 600
+		}
+	],
+	"outputs": [
+		{
+			"name": "osm",
+			"label": {
+				"fr": "Osmolalité calculée"
+			},
+			"formula": "2 * na + glucose + urea",
+			"decimals": 0,
+			"units": [
+				{
+					"code": "mOsm/kg"
+				}
+			]
+		},
+		{
+			"name": "gap",
+			"label": {
+				"fr": "Trou osmolaire"
+			},
+			"formula": "measured - osm",
+			"decimals": 0,
+			"units": [
+				{
+					"code": "mOsm/kg"
+				}
+			],
+			"ranges": [
+				{
+					"max": 10,
+					"label": {
+						"fr": "Normal"
+					},
+					"level": "good"
+				},
+				{
+					"label": {
+						"fr": "Trou osmolaire augmenté"
+					},
+					"level": "warning"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"na": 140,
+				"glucose": 5,
+				"urea": 5,
+				"measured": 295
+			},
+			"expect": {
+				"osm": 290,
+				"gap": 5
+			}
+		},
+		{
+			"inputs": {
+				"na": 135,
+				"glucose": 6.4,
+				"urea": 4.2,
+				"measured": 320
+			},
+			"expect": {
+				"osm": 281,
+				"gap": 39
+			}
+		}
+	]
+}

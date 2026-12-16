@@ -1,0 +1,280 @@
+/**
+ * Computes the outputs of a calculator from the values of its inputs.
+ *
+ * Port of includes/Calculator.php: see that class for how values are
+ * computed. No DOM or MediaWiki dependency, so it also runs under Node.
+ */
+'use strict';
+
+const expression = require( './expression.js' );
+
+class Calculator {
+	/**
+	 * @param {Object} definition Normalised definition, as embedded in the page.
+	 * @throws {expression.ExpressionError} If a formula or a range bound cannot be parsed.
+	 */
+	constructor( definition ) {
+		this.definition = definition;
+		this.formulas = [];
+		this.bounds = [];
+		this.cases = [];
+
+		this.conditions = definition.inputs.map(
+			( input ) => ( input.showIf !== undefined ? expression.parse( input.showIf ) : null )
+		);
+
+		definition.outputs.forEach( ( output, i ) => {
+			this.formulas[ i ] = output.formula !== undefined ? expression.parse( output.formula ) : null;
+			this.bounds[ i ] = ( output.ranges || [] ).map( ( range ) => {
+				const bound = range.max !== undefined ? range.max : range.below;
+				return typeof bound === 'string' ? expression.parse( bound ) : null;
+			} );
+			this.cases[ i ] = ( output.ranges || [] ).map(
+				( range ) => ( range.when !== undefined ? expression.parse( range.when ) : null )
+			);
+		} );
+	}
+
+	/**
+	 * Work out which inputs are shown and what each one is worth.
+	 *
+	 * @param {Object} inputVariables One entry per input, null when it has no value.
+	 * @return {Object} { variables, visible, points }: the variables formulas
+	 *   see, input name => whether it is shown, and for each number with
+	 *   bands the points of its value.
+	 */
+	resolveInputs( inputVariables ) {
+		const variables = {};
+		const visible = {};
+		const points = {};
+
+		this.definition.inputs.forEach( ( input, i ) => {
+			let value = inputVariables[ input.name ];
+			if ( value === undefined ) {
+				value = null;
+			}
+
+			let shown = true;
+			if ( this.conditions[ i ] !== null ) {
+				try {
+					shown = expression.evaluate( this.conditions[ i ], variables ) !== 0;
+				} catch ( e ) {
+					if ( !( e instanceof expression.ExpressionError ) ) {
+						throw e;
+					}
+					// The condition depends on something not answered yet.
+					shown = false;
+				}
+			}
+			visible[ input.name ] = shown;
+			if ( !shown ) {
+				value = input.type === 'boolean' ? 0 : null;
+			}
+			variables[ input.name ] = value;
+
+			if ( input.bands ) {
+				points[ input.name ] = value === null ? null : Calculator.findBand( input.bands, value );
+				variables[ input.name + '_points' ] = points[ input.name ];
+			}
+		} );
+
+		return { variables: variables, visible: visible, points: points };
+	}
+
+	/**
+	 * The points of the first band whose bound admits the value.
+	 *
+	 * @param {Object[]} bands
+	 * @param {number} value
+	 * @return {number|null}
+	 */
+	static findBand( bands, value ) {
+		for ( const band of bands ) {
+			if ( band.max !== undefined ? value <= band.max :
+				( band.below !== undefined ? value < band.below : true )
+			) {
+				return band.points;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Turn the input values of a test case into variables.
+	 *
+	 * @param {Object} inputs Input name => number.
+	 * @return {Object} Input name => number|null.
+	 */
+	getVariablesForTest( inputs ) {
+		const variables = {};
+		this.definition.inputs.forEach( ( input ) => {
+			const value = inputs[ input.name ];
+			if ( input.type === 'boolean' ) {
+				variables[ input.name ] = value ? input.points : 0;
+			} else {
+				variables[ input.name ] = value === undefined || value === null ? null : Number( value );
+			}
+		} );
+		return variables;
+	}
+
+	/**
+	 * @param {Object} inputVariables One entry per input, null when it has no value.
+	 * @return {Object} Output name => { raw: number|null, value: number|null, range: number|null, error: string|null }.
+	 */
+	compute( inputVariables ) {
+		const resolved = this.resolveInputs( inputVariables );
+		const variables = resolved.variables;
+		const results = {};
+
+		this.definition.outputs.forEach( ( output, i ) => {
+			if ( output.type === 'text' ) {
+				const found = this.findCase( i, variables );
+				const number = found === null ? null : found + 1;
+				variables[ output.name ] = number;
+				results[ output.name ] = { raw: number, value: number, range: found, error: null };
+				return;
+			}
+
+			let raw = null;
+			let error = null;
+			try {
+				raw = this.formulas[ i ] !== null ?
+					expression.evaluate( this.formulas[ i ], variables ) :
+					this.sumPoints( variables, resolved.visible );
+			} catch ( e ) {
+				if ( !( e instanceof expression.ExpressionError ) ) {
+					throw e;
+				}
+				error = e.code;
+			}
+
+			variables[ output.name ] = raw;
+			const value = raw === null ? null : expression.round( raw, output.decimals );
+
+			results[ output.name ] = {
+				raw: raw,
+				value: value,
+				range: value === null ? null : this.findRange( i, value, variables ),
+				error: error
+			};
+		} );
+
+		return results;
+	}
+
+	/**
+	 * Run the test cases embedded in the definition.
+	 *
+	 * @return {Object[]} One { test, output, expected, actual } per failed expectation.
+	 */
+	runTests() {
+		const decimals = {};
+		this.definition.outputs.forEach( ( output ) => {
+			// The value of a text output is the number of its range.
+			decimals[ output.name ] = output.type === 'text' ? 0 : output.decimals;
+		} );
+
+		const failures = [];
+		this.definition.tests.forEach( ( test, i ) => {
+			const results = this.compute( this.getVariablesForTest( test.inputs ) );
+			Object.keys( test.expect ).forEach( ( name ) => {
+				const expected = expression.round( Number( test.expect[ name ] ), decimals[ name ] );
+				const actual = results[ name ].value;
+				if ( actual === null || actual !== expected ) {
+					failures.push( { test: i + 1, output: name, expected: expected, actual: actual } );
+				}
+			} );
+		} );
+		return failures;
+	}
+
+	sumPoints( variables, visible ) {
+		let sum = 0;
+		this.definition.inputs.forEach( ( input ) => {
+			const banded = !!input.bands;
+			if ( !visible[ input.name ] || ( input.type === 'number' && !banded ) ) {
+				return;
+			}
+			const value = variables[ input.name + ( banded ? '_points' : '' ) ];
+			if ( value === null || value === undefined ) {
+				throw new expression.ExpressionError(
+					'missing-value',
+					'variable "' + input.name + '" has no value'
+				);
+			}
+			sum += value;
+		} );
+		return sum;
+	}
+
+	/**
+	 * The first range of a text output whose condition is true; null when a
+	 * condition cannot be evaluated yet.
+	 *
+	 * @param {number} outputIndex
+	 * @param {Object} variables
+	 * @return {number|null}
+	 */
+	findCase( outputIndex, variables ) {
+		const cases = this.cases[ outputIndex ];
+		for ( let j = 0; j < cases.length; j++ ) {
+			if ( cases[ j ] === null ) {
+				return j;
+			}
+			try {
+				if ( expression.evaluate( cases[ j ], variables ) !== 0 ) {
+					return j;
+				}
+			} catch ( e ) {
+				if ( !( e instanceof expression.ExpressionError ) ) {
+					throw e;
+				}
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The first range whose bound admits the value; a range without a bound
+	 * admits everything.
+	 *
+	 * @param {number} outputIndex
+	 * @param {number} value Rounded value of the output.
+	 * @param {Object} variables
+	 * @return {number|null}
+	 */
+	findRange( outputIndex, value, variables ) {
+		const ranges = this.definition.outputs[ outputIndex ].ranges || [];
+
+		for ( let j = 0; j < ranges.length; j++ ) {
+			const range = ranges[ j ];
+			const inclusive = range.max !== undefined;
+			if ( !inclusive && range.below === undefined ) {
+				return j;
+			}
+
+			let bound = inclusive ? range.max : range.below;
+			if ( this.bounds[ outputIndex ][ j ] !== null ) {
+				try {
+					bound = expression.evaluate( this.bounds[ outputIndex ][ j ], variables );
+				} catch ( e ) {
+					if ( !( e instanceof expression.ExpressionError ) ) {
+						throw e;
+					}
+					// A bound that cannot be computed makes the whole
+					// interpretation unknown rather than silently skipped.
+					return null;
+				}
+			}
+
+			if ( inclusive ? value <= bound : value < bound ) {
+				return j;
+			}
+		}
+		return null;
+	}
+}
+
+module.exports = { Calculator };

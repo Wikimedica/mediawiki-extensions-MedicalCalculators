@@ -1,0 +1,390 @@
+/**
+ * Brings the calculators rendered by includes/Renderer.php to life.
+ *
+ * Everything is computed in the browser: the values a reader enters never
+ * leave the page.
+ */
+'use strict';
+
+const { Calculator } = require( './engine.js' );
+const expression = require( './expression.js' );
+const config = require( './config.json' );
+
+const UNIT_SYSTEMS = [ 'si', 'us' ];
+/** Cookie remembering the unit system the reader chose. */
+const SYSTEM_COOKIE = 'medcalc-units';
+const SYSTEM_COOKIE_DAYS = 365;
+const NO_VALUE = '—';
+const NUMBER_PATTERN = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/;
+
+/** Every calculator set up in the page, to apply a unit system change to all of them. */
+const instances = [];
+
+function getUnitSystem() {
+	const chosen = mw.cookie.get( SYSTEM_COOKIE );
+	return UNIT_SYSTEMS.includes( chosen ) ? chosen : config.MedicalCalculatorsDefaultUnitSystem;
+}
+
+/**
+ * Remember the unit system the reader prefers and show every calculator of
+ * the page in it.
+ *
+ * @param {string} system
+ */
+function setUnitSystem( system ) {
+	mw.cookie.set( SYSTEM_COOKIE, system, { expires: SYSTEM_COOKIE_DAYS * 86400 } );
+	instances.forEach( ( instance ) => instance.applyUnitSystem( system ) );
+}
+
+/** @type {HTMLDialogElement|null} The unit preferences dialog, shared by the calculators of the page. */
+let settingsDialog = null;
+
+function element( tag, className, text ) {
+	const node = document.createElement( tag );
+	node.className = className;
+	if ( text !== undefined ) {
+		node.textContent = text;
+	}
+	return node;
+}
+
+function buildSettingsDialog() {
+	const dialog = element( 'dialog', 'ext-medcalc-dialog' );
+	dialog.setAttribute( 'aria-labelledby', 'ext-medcalc-dialog-title' );
+
+	const title = element( 'div', 'ext-medcalc-dialog-title', mw.msg( 'medicalcalculators-settings' ) );
+	title.id = 'ext-medcalc-dialog-title';
+	dialog.appendChild( title );
+	dialog.appendChild( element( 'p', 'ext-medcalc-dialog-help', mw.msg( 'medicalcalculators-settings-help' ) ) );
+
+	UNIT_SYSTEMS.forEach( ( system ) => {
+		const id = 'ext-medcalc-dialog-' + system;
+		const radio = element( 'div', 'cdx-radio' );
+		const wrapper = element( 'div', 'cdx-radio__wrapper' );
+		const input = element( 'input', 'cdx-radio__input' );
+		input.type = 'radio';
+		input.name = 'ext-medcalc-system';
+		input.id = id;
+		input.value = system;
+		// Messages: medicalcalculators-system-si, medicalcalculators-system-us
+		const label = element( 'label', 'cdx-radio__label', mw.msg( 'medicalcalculators-system-' + system ) );
+		label.htmlFor = id;
+		wrapper.append( input, element( 'span', 'cdx-radio__icon' ), label );
+		radio.appendChild( wrapper );
+		dialog.appendChild( radio );
+	} );
+
+	const actions = element( 'div', 'ext-medcalc-dialog-actions' );
+	const close = element(
+		'button',
+		'cdx-button cdx-button--action-progressive cdx-button--weight-primary',
+		mw.msg( 'medicalcalculators-settings-close' )
+	);
+	close.type = 'button';
+	close.addEventListener( 'click', () => dialog.close() );
+	actions.appendChild( close );
+	dialog.appendChild( actions );
+
+	dialog.addEventListener( 'change', ( event ) => setUnitSystem( event.target.value ) );
+	// A click on the backdrop lands on the dialog element itself.
+	dialog.addEventListener( 'click', ( event ) => {
+		if ( event.target === dialog ) {
+			dialog.close();
+		}
+	} );
+
+	document.body.appendChild( dialog );
+	return dialog;
+}
+
+function openSettingsDialog() {
+	settingsDialog = settingsDialog || buildSettingsDialog();
+	settingsDialog.querySelector( 'input[value="' + getUnitSystem() + '"]' ).checked = true;
+	settingsDialog.showModal();
+}
+
+/**
+ * Index of the unit to display for a unit system; mirrors Renderer::pickUnit().
+ *
+ * @param {Object[]} units
+ * @param {string} system
+ * @return {number}
+ */
+function pickUnit( units, system ) {
+	let index = units.findIndex( ( unit ) => unit.system === system );
+	if ( index === -1 ) {
+		index = units.findIndex( ( unit ) => unit.system === undefined );
+	}
+	return index === -1 ? 0 : index;
+}
+
+/**
+ * Parse what a reader typed: a decimal comma is accepted, as are spaces.
+ *
+ * @param {string} text
+ * @return {number|null} Null when the text is not a number.
+ */
+function parseNumber( text ) {
+	const normalised = text.replace( /\s/g, '' ).replace( ',', '.' ).replace( '−', '-' );
+	return NUMBER_PATTERN.test( normalised ) ? parseFloat( normalised ) : null;
+}
+
+function formatNumber( value, decimals ) {
+	const options = { useGrouping: false };
+	if ( decimals !== undefined ) {
+		options.minimumFractionDigits = decimals;
+		options.maximumFractionDigits = decimals;
+	} else {
+		options.maximumFractionDigits = 6;
+	}
+	try {
+		return new Intl.NumberFormat( mw.config.get( 'wgPageContentLanguage' ), options ).format( value );
+	} catch ( e ) {
+		return decimals !== undefined ? value.toFixed( decimals ) : String( value );
+	}
+}
+
+function setMessage( element, type, text ) {
+	element.textContent = text || '';
+	element.classList.toggle( 'ext-medcalc-message--error', type === 'error' );
+	element.classList.toggle( 'ext-medcalc-message--warning', type === 'warning' );
+}
+
+class CalculatorWidget {
+	/**
+	 * @param {HTMLElement} root Element with the ext-medcalc class.
+	 */
+	constructor( root ) {
+		this.root = root;
+		this.definition = JSON.parse( root.dataset.mwMedcalc );
+		this.status = root.querySelector( '.ext-medcalc-status' );
+
+		// The definition was validated and its tests run in PHP when the
+		// page was saved. Run them again here: a browser in which this
+		// engine disagrees with the reference must not show results.
+		try {
+			this.calculator = new Calculator( this.definition );
+			if ( this.calculator.runTests().length ) {
+				throw new Error( 'Embedded tests failed' );
+			}
+		} catch ( e ) {
+			this.disable();
+			mw.log.error( 'MedicalCalculators: ' + this.definition.id + ': ' + e.message );
+			return;
+		}
+
+		this.inputs = this.definition.inputs.map( ( input ) => {
+			const field = root.querySelector( '.ext-medcalc-field[data-input="' + input.name + '"]' );
+			return {
+				definition: input,
+				field: field,
+				message: field.querySelector( '.ext-medcalc-message' ),
+				unitSelect: field.querySelector( '.ext-medcalc-unit-select' ),
+				bandPoints: field.querySelector( '.ext-medcalc-band-points' )
+			};
+		} );
+		this.outputs = this.definition.outputs.filter( ( output ) => !output.hidden ).map( ( output ) => {
+			const element = root.querySelector( '.ext-medcalc-output[data-output="' + output.name + '"]' );
+			return {
+				definition: output,
+				value: element.querySelector( '.ext-medcalc-output-value' ),
+				message: element.querySelector( '.ext-medcalc-message' ),
+				unitSelect: element.querySelector( '.ext-medcalc-unit-select' ),
+				ranges: Array.from( element.querySelectorAll( '.ext-medcalc-range' ) )
+			};
+		} );
+		this.applyUnitSystem( getUnitSystem() );
+
+		root.addEventListener( 'input', () => this.update() );
+		root.addEventListener( 'change', () => this.update() );
+
+		const settings = root.querySelector( '.ext-medcalc-settings' );
+		if ( settings ) {
+			settings.addEventListener( 'click', openSettingsDialog );
+		}
+
+		root.classList.add( 'ext-medcalc--ready' );
+		instances.push( this );
+		this.update();
+	}
+
+	disable() {
+		this.root.classList.add( 'ext-medcalc--disabled' );
+		this.root.querySelectorAll( 'input, select, button' ).forEach( ( control ) => {
+			control.disabled = true;
+		} );
+		this.status.textContent = mw.msg( 'medicalcalculators-self-test-failed' );
+		this.status.hidden = false;
+	}
+
+	/**
+	 * Display every input and output in the unit of a system; the reader may
+	 * then change the unit of any of them on its own. The numbers already
+	 * entered are left as they are: the reader chooses the unit that matches
+	 * the value at hand.
+	 *
+	 * @param {string} system
+	 */
+	applyUnitSystem( system ) {
+		this.inputs.concat( this.outputs ).forEach( ( item ) => {
+			if ( item.unitSelect ) {
+				item.unitSelect.selectedIndex = pickUnit( item.definition.units, system );
+			}
+		} );
+		this.update();
+	}
+
+	/**
+	 * The unit an input or output is currently displayed in.
+	 *
+	 * @param {Object} item
+	 * @return {Object} Unit; the identity conversion when the item has no unit.
+	 */
+	getUnit( item ) {
+		const units = item.definition.units;
+		if ( !units || !units.length ) {
+			return { factor: 1, offset: 0 };
+		}
+		return units[ item.unitSelect ? item.unitSelect.selectedIndex : 0 ];
+	}
+
+	/**
+	 * Read an input as the variable formulas use.
+	 *
+	 * @param {Object} item
+	 * @return {number|null} Null when the input has no usable value.
+	 */
+	readInput( item ) {
+		const input = item.definition;
+
+		if ( input.type === 'boolean' ) {
+			return item.field.querySelector( 'input' ).checked ? input.points : 0;
+		}
+
+		if ( input.type === 'choice' ) {
+			const checked = item.field.querySelector( 'input:checked' );
+			return checked ? input.options[ Number( checked.value ) ].points : null;
+		}
+
+		const text = item.field.querySelector( 'input' ).value.trim();
+		if ( text === '' ) {
+			setMessage( item.message );
+			return null;
+		}
+		const entered = parseNumber( text );
+		if ( entered === null ) {
+			setMessage( item.message, 'error', mw.msg( 'medicalcalculators-input-invalid' ) );
+			return null;
+		}
+
+		// Limits are expressed in the canonical unit; show them in the displayed one.
+		const unit = this.getUnit( item );
+		const value = entered * unit.factor + unit.offset;
+		const display = ( limit ) => formatNumber( expression.round( ( limit - unit.offset ) / unit.factor, 4 ) );
+
+		if ( input.min !== undefined && value < input.min ) {
+			setMessage( item.message, 'error', mw.msg( 'medicalcalculators-input-below-min', display( input.min ) ) );
+			return null;
+		}
+		if ( input.max !== undefined && value > input.max ) {
+			setMessage( item.message, 'error', mw.msg( 'medicalcalculators-input-above-max', display( input.max ) ) );
+			return null;
+		}
+		if ( ( input.warnMin !== undefined && value < input.warnMin ) ||
+			( input.warnMax !== undefined && value > input.warnMax )
+		) {
+			setMessage( item.message, 'warning', mw.msg( 'medicalcalculators-input-unusual' ) );
+		} else {
+			setMessage( item.message );
+		}
+		return value;
+	}
+
+	/**
+	 * Show the inputs whose condition holds, hide the others, and display
+	 * the points each banded number is worth.
+	 *
+	 * @param {Object} resolved Result of Calculator.resolveInputs().
+	 */
+	showInputs( resolved ) {
+		this.inputs.forEach( ( item ) => {
+			const name = item.definition.name;
+			item.field.hidden = !resolved.visible[ name ];
+
+			if ( item.bandPoints ) {
+				const points = resolved.points[ name ];
+				item.bandPoints.textContent = points === null || points === undefined ?
+					'' :
+					( points > 0 ? '+' : '' ) + formatNumber( points );
+			}
+		} );
+
+		// A heading with none of its inputs left would hang in the air.
+		this.root.querySelectorAll( '.ext-medcalc-group' ).forEach( ( group ) => {
+			group.hidden = !group.querySelector( '.ext-medcalc-field:not([hidden])' );
+		} );
+	}
+
+	update() {
+		const variables = {};
+		this.inputs.forEach( ( item ) => {
+			variables[ item.definition.name ] = this.readInput( item );
+		} );
+
+		this.showInputs( this.calculator.resolveInputs( variables ) );
+
+		const results = this.calculator.compute( variables );
+
+		this.outputs.forEach( ( item ) => {
+			const output = item.definition;
+			const result = results[ output.name ];
+
+			let text = NO_VALUE;
+			if ( result.value !== null ) {
+				const unit = this.getUnit( item );
+				const decimals = unit.decimals !== undefined ? unit.decimals : output.decimals;
+				// The canonical unit shows the very value the ranges were
+				// matched against; other units are converted from the
+				// unrounded result so rounding is not applied twice.
+				const value = unit.factor === 1 && unit.offset === 0 && decimals === output.decimals ?
+					result.value :
+					expression.round( ( result.raw - unit.offset ) / unit.factor, decimals );
+				text = formatNumber( value, decimals );
+			}
+			// An output with hideValue only shows its interpretation.
+			if ( item.value ) {
+				item.value.textContent = text;
+			}
+
+			item.ranges.forEach( ( range, index ) => {
+				range.hidden = index !== result.range;
+			} );
+
+			// A missing value is the normal state of an empty form; only an
+			// impossible computation deserves a message.
+			setMessage(
+				item.message,
+				'error',
+				result.error === 'domain' ? mw.msg( 'medicalcalculators-output-impossible' ) : ''
+			);
+		} );
+	}
+}
+
+function init( $content ) {
+	$content.find( '.ext-medcalc' ).each( ( index, root ) => {
+		if ( !root.dataset.medcalcReady ) {
+			root.dataset.medcalcReady = '1';
+			// A calculator that fails to start must not take the other
+			// calculators of the page down with it.
+			try {
+				// eslint-disable-next-line no-new
+				new CalculatorWidget( root );
+			} catch ( e ) {
+				mw.log.error( 'MedicalCalculators: ' + e.message );
+			}
+		}
+	} );
+}
+
+mw.hook( 'wikipage.content' ).add( init );

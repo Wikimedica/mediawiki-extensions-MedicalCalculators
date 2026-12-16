@@ -1,0 +1,217 @@
+<?php
+
+namespace MediaWiki\Extension\MedicalCalculators;
+
+use MediaWiki\Config\Config;
+use MediaWiki\Extension\MedicalCalculators\Definition\DefinitionValidator;
+use MediaWiki\Extension\MedicalCalculators\Definition\JsonReader;
+use MediaWiki\Extension\MedicalCalculators\Definition\ParameterMapper;
+use MediaWiki\Hook\ParserFirstCallInitHook;
+use MediaWiki\Html\Html;
+use MediaWiki\Language\Language;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\PPFrame;
+use MediaWiki\Parser\PPTemplateFrame_Hash;
+use MediaWiki\Storage\Hook\MultiContentSaveHook;
+use MediaWiki\Title\Title;
+
+/**
+ * Parser entry points of the extension, and the save-time check.
+ *
+ * A calculator is written in wikitext in one of two ways:
+ *
+ * - {{#medicalcalculator:}} placed in a wrapper template, with no argument of
+ *   its own: the definition is built from the parameters the template was
+ *   called with (see ParameterMapper). The function may also be given those
+ *   parameters directly.
+ * - <medicalcalculator>{ JSON }</medicalcalculator>: the definition itself,
+ *   for the rare tool flat parameters cannot express.
+ */
+class Hooks implements ParserFirstCallInitHook, MultiContentSaveHook {
+
+	/** ParserOutput extension data: ids of the calculators rendered so far. */
+	private const DATA_IDS = 'medicalcalculators-ids';
+	/** ParserOutput extension data: ids of the calculators defined in the page itself. */
+	private const DATA_LOCAL_IDS = 'medicalcalculators-local-ids';
+	/** ParserOutput extension data: number of calculators rendered so far. */
+	private const DATA_COUNT = 'medicalcalculators-count';
+	/** ParserOutput extension data: set when a calculator defined in the page is invalid. */
+	private const DATA_INVALID = 'medicalcalculators-invalid';
+
+	public function __construct(
+		private readonly Config $config,
+		private readonly Language $contentLanguage
+	) {
+	}
+
+	/** @inheritDoc */
+	public function onParserFirstCallInit( $parser ) {
+		$parser->setFunctionHook( 'medicalcalculator', [ $this, 'renderFunction' ], Parser::SFH_OBJECT_ARGS );
+		$parser->setHook( 'medicalcalculator', [ $this, 'renderTag' ] );
+	}
+
+	/**
+	 * {{#medicalcalculator:}}
+	 *
+	 * @param Parser $parser
+	 * @param PPFrame $frame
+	 * @param array $args
+	 * @return array
+	 */
+	public function renderFunction( Parser $parser, PPFrame $frame, array $args ): array {
+		$parameters = [];
+		$position = 0;
+		foreach ( $args as $arg ) {
+			$text = trim( $frame->expand( $arg ) );
+			if ( $text === '' ) {
+				continue;
+			}
+			$parts = explode( '=', $text, 2 );
+			if ( count( $parts ) === 2 ) {
+				$parameters[trim( $parts[0] )] = $parts[1];
+			} else {
+				$parameters[++$position] = $text;
+			}
+		}
+
+		// The page the definition is written in: with arguments of its own
+		// the function is self-contained, otherwise it stands for the
+		// template it is in and the definition comes from that template's caller.
+		$origin = $frame->getTitle();
+		if ( !$parameters ) {
+			$parameters = $frame->getArguments();
+			if ( $frame instanceof PPTemplateFrame_Hash && $frame->parent ) {
+				$origin = $frame->parent->getTitle();
+			}
+		}
+
+		$code = $this->contentLanguage->getCode();
+		[ $definition, $errors ] = ( new ParameterMapper( $code ) )->map( $parameters );
+
+		return [
+			$this->process( $parser, $frame, $definition, $errors, $origin ),
+			'noparse' => true,
+			'isHTML' => true,
+		];
+	}
+
+	/**
+	 * <medicalcalculator>
+	 *
+	 * @param string|null $text
+	 * @param array $attributes
+	 * @param Parser $parser
+	 * @param PPFrame $frame
+	 * @return string
+	 */
+	public function renderTag( ?string $text, array $attributes, Parser $parser, PPFrame $frame ): string {
+		[ $definition, $syntaxError ] = JsonReader::decode( $text ?? '' );
+		$errors = $syntaxError !== null ? [ [ 'json', $syntaxError ] ] : [];
+		return $this->process( $parser, $frame, $definition, $errors, $frame->getTitle() );
+	}
+
+	/**
+	 * Refuse to save a page that defines an invalid calculator.
+	 *
+	 * The parser output asked for here is the one the save itself uses, so
+	 * the page is not parsed an additional time.
+	 *
+	 * @inheritDoc
+	 */
+	public function onMultiContentSave( $renderedRevision, $user, $summary, $flags, $status ) {
+		if ( !$this->config->get( 'MedicalCalculatorsBlockInvalidSave' ) ) {
+			return true;
+		}
+		if ( $renderedRevision->getRevisionParserOutput()->getExtensionData( self::DATA_INVALID ) ) {
+			$status->fatal( 'medicalcalculators-save-blocked' );
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Validate a definition and render it, or the errors it has.
+	 *
+	 * @param Parser $parser
+	 * @param PPFrame $frame
+	 * @param mixed $definition
+	 * @param array[] $errors Errors found before validation.
+	 * @param Title|null $origin Page the definition is written in.
+	 * @return string HTML
+	 */
+	private function process( Parser $parser, PPFrame $frame, $definition, array $errors, ?Title $origin ): string {
+		$output = $parser->getOutput();
+		$output->addModuleStyles( [ 'ext.medicalCalculators.styles', 'mediawiki.codex.messagebox.styles' ] );
+		$output->addModules( [ 'ext.medicalCalculators' ] );
+		$parser->addTrackingCategory( 'medicalcalculators-tracking-category' );
+
+		// A calculator shown through transclusion belongs to the page it is
+		// written in: that page is where it gets fixed, and where saving is refused.
+		$page = $parser->getPage();
+		$isLocal = $origin === null || $page === null || $origin->isSamePageAs( $page );
+
+		$code = $this->contentLanguage->getCode();
+		$normalised = null;
+		if ( $definition !== null ) {
+			[ $normalised, $validationErrors ] = ( new DefinitionValidator( $code ) )->validate( $definition );
+			$errors = array_merge( $errors, $validationErrors );
+		}
+
+		$withAnchor = false;
+		if ( !$errors ) {
+			$id = $normalised['id'];
+			// Only the first rendering of a calculator in a page gets the anchor.
+			$withAnchor = !isset( ( $output->getExtensionData( self::DATA_IDS ) ?? [] )[$id] );
+			$output->appendExtensionData( self::DATA_IDS, $id );
+
+			if ( $isLocal ) {
+				if ( isset( ( $output->getExtensionData( self::DATA_LOCAL_IDS ) ?? [] )[$id] ) ) {
+					$errors[] = [ 'duplicate-id', $id ];
+				}
+				$output->appendExtensionData( self::DATA_LOCAL_IDS, $id );
+			}
+		}
+
+		if ( $errors ) {
+			if ( $isLocal ) {
+				$output->setExtensionData( self::DATA_INVALID, true );
+			}
+			$parser->addTrackingCategory( 'medicalcalculators-error-category' );
+			return $this->renderErrors( $parser, $errors, is_array( $definition ) ? ( $definition['id'] ?? null ) : null );
+		}
+
+		$instance = ( $output->getExtensionData( self::DATA_COUNT ) ?? 0 ) + 1;
+		$output->setExtensionData( self::DATA_COUNT, $instance );
+
+		$renderer = new Renderer(
+			$code,
+			$this->config->get( 'MedicalCalculatorsDefaultUnitSystem' ),
+			$this->config->get( 'MedicalCalculatorsBoxClass' )
+		);
+		return $renderer->render( $parser, $frame, $normalised, $instance, $withAnchor, $isLocal ? null : $origin );
+	}
+
+	/**
+	 * @param Parser $parser
+	 * @param array[] $errors As [ message key suffix, parameters… ].
+	 * @param mixed $id Identifier of the calculator, when it could be read.
+	 * @return string HTML
+	 */
+	private function renderErrors( Parser $parser, array $errors, $id ): string {
+		$items = '';
+		foreach ( $errors as $error ) {
+			$key = 'medicalcalculators-error-' . array_shift( $error );
+			$items .= Html::rawElement( 'li', [], $parser->msg( $key )->plaintextParams( ...$error )->escaped() );
+		}
+
+		$heading = is_string( $id ) && $id !== ''
+			? $parser->msg( 'medicalcalculators-invalid-named' )->plaintextParams( $id )
+			: $parser->msg( 'medicalcalculators-invalid' );
+
+		return Html::errorBox(
+			Html::rawElement( 'ul', [], $items ),
+			$heading->escaped(),
+			'ext-medcalc-errors'
+		);
+	}
+}

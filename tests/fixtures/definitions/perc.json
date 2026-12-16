@@ -1,0 +1,117 @@
+{
+	"schema": 1,
+	"id": "perc",
+	"title": {
+		"fr": "Règle PERC"
+	},
+	"description": {
+		"fr": "S'applique seulement si la probabilité prétest d'embolie pulmonaire est faible."
+	},
+	"inputs": [
+		{
+			"name": "age",
+			"type": "boolean",
+			"label": {
+				"fr": "Âge ≥ 50 ans"
+			},
+			"points": 1
+		},
+		{
+			"name": "hr",
+			"type": "boolean",
+			"label": {
+				"fr": "Fréquence cardiaque ≥ 100/min"
+			},
+			"points": 1
+		},
+		{
+			"name": "sat",
+			"type": "boolean",
+			"label": {
+				"fr": "Saturation < 95 % à l'air ambiant"
+			},
+			"points": 1
+		},
+		{
+			"name": "leg",
+			"type": "boolean",
+			"label": {
+				"fr": "Œdème unilatéral d'un membre inférieur"
+			},
+			"points": 1
+		},
+		{
+			"name": "hemoptysis",
+			"type": "boolean",
+			"label": {
+				"fr": "Hémoptysie"
+			},
+			"points": 1
+		},
+		{
+			"name": "surgery",
+			"type": "boolean",
+			"label": {
+				"fr": "Chirurgie ou traumatisme dans les 4 dernières semaines"
+			},
+			"points": 1
+		},
+		{
+			"name": "prior",
+			"type": "boolean",
+			"label": {
+				"fr": "Antécédent de thrombose veineuse profonde ou d'embolie pulmonaire"
+			},
+			"points": 1
+		},
+		{
+			"name": "hormone",
+			"type": "boolean",
+			"label": {
+				"fr": "Prise d'œstrogènes"
+			},
+			"points": 1
+		}
+	],
+	"outputs": [
+		{
+			"name": "criteria",
+			"label": {
+				"fr": "Critères présents"
+			},
+			"decimals": 0,
+			"ranges": [
+				{
+					"max": 0,
+					"label": {
+						"fr": "Embolie pulmonaire exclue"
+					},
+					"level": "good"
+				},
+				{
+					"label": {
+						"fr": "Règle non satisfaite : l'embolie pulmonaire n'est pas exclue"
+					},
+					"level": "warning"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {},
+			"expect": {
+				"criteria": 0
+			}
+		},
+		{
+			"inputs": {
+				"age": 1,
+				"hormone": 1
+			},
+			"expect": {
+				"criteria": 2
+			}
+		}
+	]
+}

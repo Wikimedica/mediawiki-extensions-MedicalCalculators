@@ -1,0 +1,166 @@
+{
+	"schema": 1,
+	"id": "ckd-epi-2021",
+	"title": {
+		"fr": "Débit de filtration glomérulaire estimé (CKD-EPI 2021)"
+	},
+	"inputs": [
+		{
+			"name": "scr",
+			"label": {
+				"fr": "Créatinine sérique"
+			},
+			"units": [
+				{
+					"code": "mg/dL",
+					"system": "us"
+				},
+				{
+					"code": "µmol/L",
+					"system": "si",
+					"factor": 0.011312
+				}
+			],
+			"min": 0.1,
+			"max": 40
+		},
+		{
+			"name": "age",
+			"label": {
+				"fr": "Âge"
+			},
+			"units": [
+				{
+					"code": "a"
+				}
+			],
+			"min": 18,
+			"max": 120
+		},
+		{
+			"name": "female",
+			"type": "boolean",
+			"label": {
+				"fr": "Sexe féminin"
+			},
+			"points": 1
+		}
+	],
+	"outputs": [
+		{
+			"name": "kappa",
+			"label": {
+				"fr": "κ"
+			},
+			"formula": "if(female, 0.7, 0.9)",
+			"decimals": 1,
+			"hidden": true
+		},
+		{
+			"name": "alpha",
+			"label": {
+				"fr": "α"
+			},
+			"formula": "if(female, -0.241, -0.302)",
+			"decimals": 3,
+			"hidden": true
+		},
+		{
+			"name": "egfr",
+			"label": {
+				"fr": "DFG estimé"
+			},
+			"formula": "142 * min(scr / kappa, 1) ^ alpha * max(scr / kappa, 1) ^ -1.2 * 0.9938 ^ age * if(female, 1.012, 1)",
+			"decimals": 0,
+			"units": [
+				{
+					"code": "mL/min/1,73 m²"
+				}
+			],
+			"ranges": [
+				{
+					"below": 15,
+					"label": {
+						"fr": "G5 : insuffisance rénale terminale"
+					},
+					"level": "danger"
+				},
+				{
+					"below": 30,
+					"label": {
+						"fr": "G4"
+					},
+					"level": "danger"
+				},
+				{
+					"below": 45,
+					"label": {
+						"fr": "G3b"
+					},
+					"level": "warning"
+				},
+				{
+					"below": 60,
+					"label": {
+						"fr": "G3a"
+					},
+					"level": "warning"
+				},
+				{
+					"below": 90,
+					"label": {
+						"fr": "G2"
+					}
+				},
+				{
+					"label": {
+						"fr": "G1"
+					},
+					"level": "good"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"scr": 1.0,
+				"age": 50,
+				"female": 0
+			},
+			"expect": {
+				"egfr": 92
+			}
+		},
+		{
+			"inputs": {
+				"scr": 0.6,
+				"age": 30,
+				"female": 1
+			},
+			"expect": {
+				"egfr": 124
+			}
+		},
+		{
+			"inputs": {
+				"scr": 2.5,
+				"age": 70,
+				"female": 1
+			},
+			"expect": {
+				"egfr": 20
+			}
+		},
+		{
+			"inputs": {
+				"scr": 0.8,
+				"age": 65,
+				"female": 0
+			},
+			"expect": {
+				"egfr": 98
+			}
+		}
+	]
+}

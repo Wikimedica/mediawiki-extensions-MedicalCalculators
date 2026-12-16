@@ -1,0 +1,102 @@
+{
+	"name": "MedicalCalculators",
+	"version": "0.1.0",
+	"author": [
+		"[https://wikimedi.ca/wiki/Utilisateur:Antoine_Mercier-Linteau Antoine Mercier-Linteau]"
+	],
+	"url": "https://wikimedi.ca",
+	"descriptionmsg": "medicalcalculators-desc",
+	"license-name": "GPL-3.0-or-later",
+	"type": "parserhook",
+	"requires": {
+		"MediaWiki": ">= 1.45.0"
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\MedicalCalculators\\": "includes/"
+	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\MedicalCalculators\\Hooks",
+			"services": [ "MainConfig", "ContentLanguage" ]
+		}
+	},
+	"Hooks": {
+		"ParserFirstCallInit": "main",
+		"MultiContentSave": "main"
+	},
+	"config": {
+		"MedicalCalculatorsDefaultUnitSystem": {
+			"value": "si",
+			"description": "Unit system (\"si\" or \"us\") calculators are displayed in until the reader chooses another one."
+		},
+		"MedicalCalculatorsBoxClass": {
+			"value": "",
+			"description": "CSS class(es) of the wiki to put on the box of a calculator instead of the extension's default box style, so that calculators look like the wiki's other boxes."
+		},
+		"MedicalCalculatorsBlockInvalidSave": {
+			"value": true,
+			"description": "Refuse to save a page that defines an invalid calculator (schema error, failing test, duplicate identifier)."
+		}
+	},
+	"MessagesDirs": {
+		"MedicalCalculators": [
+			"i18n"
+		]
+	},
+	"ExtensionMessagesFiles": {
+		"MedicalCalculatorsMagic": "MedicalCalculators.i18n.magic.php"
+	},
+	"TrackingCategories": [
+		"medicalcalculators-tracking-category",
+		"medicalcalculators-error-category"
+	],
+	"ResourceModules": {
+		"ext.medicalCalculators": {
+			"packageFiles": [
+				"ext.medicalCalculators/init.js",
+				"ext.medicalCalculators/engine.js",
+				"ext.medicalCalculators/expression.js",
+				{
+					"name": "ext.medicalCalculators/config.json",
+					"config": [ "MedicalCalculatorsDefaultUnitSystem" ]
+				}
+			],
+			"messages": [
+				"medicalcalculators-input-invalid",
+				"medicalcalculators-input-below-min",
+				"medicalcalculators-input-above-max",
+				"medicalcalculators-input-unusual",
+				"medicalcalculators-output-impossible",
+				"medicalcalculators-self-test-failed",
+				"medicalcalculators-settings",
+				"medicalcalculators-settings-help",
+				"medicalcalculators-settings-close",
+				"medicalcalculators-system-si",
+				"medicalcalculators-system-us"
+			],
+			"dependencies": [
+				"mediawiki.cookie"
+			]
+		},
+		"ext.medicalCalculators.styles": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexStyleOnly": true,
+			"codexComponents": [
+				"CdxButton",
+				"CdxCheckbox",
+				"CdxLabel",
+				"CdxRadio",
+				"CdxSelect",
+				"CdxTextInput"
+			],
+			"styles": [
+				"ext.medicalCalculators/styles.less"
+			]
+		}
+	},
+	"ResourceFileModulePaths": {
+		"localBasePath": "resources",
+		"remoteExtPath": "MedicalCalculators/resources"
+	},
+	"manifest_version": 2
+}

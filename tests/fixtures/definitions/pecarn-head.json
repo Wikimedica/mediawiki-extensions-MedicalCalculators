@@ -1,0 +1,239 @@
+{
+	"schema": 1,
+	"id": "pecarn-head",
+	"title": {
+		"fr": "Règle PECARN pour le traumatisme crânien de l'enfant"
+	},
+	"description": {
+		"fr": "Aide à décider d'une TDM cérébrale après un traumatisme crânien mineur (GCS de 14 ou 15) survenu depuis moins de 24 heures."
+	},
+	"inputs": [
+		{
+			"name": "age",
+			"type": "choice",
+			"label": {
+				"fr": "Âge"
+			},
+			"options": [
+				{
+					"label": {
+						"fr": "Moins de 2 ans"
+					},
+					"points": 1
+				},
+				{
+					"label": {
+						"fr": "2 ans ou plus"
+					},
+					"points": 2
+				}
+			]
+		},
+		{
+			"name": "gcs_ams",
+			"type": "boolean",
+			"label": {
+				"fr": "GCS de 14 ou autre signe d'altération de l'état mental"
+			},
+			"points": 1
+		},
+		{
+			"name": "mechanism",
+			"type": "boolean",
+			"label": {
+				"fr": "Mécanisme sévère du traumatisme"
+			},
+			"points": 1
+		},
+		{
+			"name": "skull_palpable",
+			"type": "boolean",
+			"label": {
+				"fr": "Fracture du crâne palpable"
+			},
+			"points": 1,
+			"showIf": "age == 1",
+			"heading": {
+				"fr": "Enfant de moins de 2 ans"
+			}
+		},
+		{
+			"name": "hematoma",
+			"type": "boolean",
+			"label": {
+				"fr": "Hématome du cuir chevelu occipital, pariétal ou temporal"
+			},
+			"points": 1,
+			"showIf": "age == 1"
+		},
+		{
+			"name": "loc5",
+			"type": "boolean",
+			"label": {
+				"fr": "Perte de conscience de 5 secondes ou plus"
+			},
+			"points": 1,
+			"showIf": "age == 1"
+		},
+		{
+			"name": "not_normal",
+			"type": "boolean",
+			"label": {
+				"fr": "Comportement inhabituel selon les parents"
+			},
+			"points": 1,
+			"showIf": "age == 1"
+		},
+		{
+			"name": "basilar",
+			"type": "boolean",
+			"label": {
+				"fr": "Signes de fracture de la base du crâne"
+			},
+			"points": 1,
+			"showIf": "age == 2",
+			"heading": {
+				"fr": "Enfant de 2 ans ou plus"
+			}
+		},
+		{
+			"name": "loc",
+			"type": "boolean",
+			"label": {
+				"fr": "Perte de conscience"
+			},
+			"points": 1,
+			"showIf": "age == 2"
+		},
+		{
+			"name": "vomiting",
+			"type": "boolean",
+			"label": {
+				"fr": "Vomissements"
+			},
+			"points": 1,
+			"showIf": "age == 2"
+		},
+		{
+			"name": "headache",
+			"type": "boolean",
+			"label": {
+				"fr": "Céphalée sévère"
+			},
+			"points": 1,
+			"showIf": "age == 2"
+		}
+	],
+	"outputs": [
+		{
+			"name": "advice",
+			"type": "text",
+			"label": {
+				"fr": "Conduite suggérée"
+			},
+			"hidden": false,
+			"ranges": [
+				{
+					"when": "gcs_ams or skull_palpable or basilar",
+					"label": {
+						"fr": "TDM cérébrale recommandée (risque de lésion intracrânienne cliniquement importante d'environ 4 %)"
+					},
+					"level": "danger"
+				},
+				{
+					"when": "(age == 1 and (hematoma or loc5 or mechanism or not_normal)) or (age == 2 and (loc or vomiting or mechanism or headache))",
+					"label": {
+						"fr": "Observation ou TDM selon le jugement clinique (risque d'environ 0,9 %)"
+					},
+					"level": "warning"
+				},
+				{
+					"when": "age == 1",
+					"label": {
+						"fr": "TDM non recommandée (risque inférieur à 0,02 %)"
+					},
+					"level": "good"
+				},
+				{
+					"label": {
+						"fr": "TDM non recommandée (risque inférieur à 0,05 %)"
+					},
+					"level": "good"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"age": 1
+			},
+			"expect": {
+				"advice": 3
+			}
+		},
+		{
+			"inputs": {
+				"age": 2
+			},
+			"expect": {
+				"advice": 4
+			}
+		},
+		{
+			"inputs": {
+				"age": 1,
+				"hematoma": 1
+			},
+			"expect": {
+				"advice": 2
+			}
+		},
+		{
+			"inputs": {
+				"age": 2,
+				"vomiting": 1
+			},
+			"expect": {
+				"advice": 2
+			}
+		},
+		{
+			"inputs": {
+				"age": 2,
+				"gcs_ams": 1
+			},
+			"expect": {
+				"advice": 1
+			}
+		},
+		{
+			"inputs": {
+				"age": 1,
+				"skull_palpable": 1
+			},
+			"expect": {
+				"advice": 1
+			}
+		},
+		{
+			"inputs": {
+				"age": 2,
+				"hematoma": 1,
+				"skull_palpable": 1
+			},
+			"expect": {
+				"advice": 4
+			}
+		},
+		{
+			"inputs": {
+				"age": 1,
+				"mechanism": 1
+			},
+			"expect": {
+				"advice": 2
+			}
+		}
+	]
+}

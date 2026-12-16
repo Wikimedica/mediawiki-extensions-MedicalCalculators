@@ -1,0 +1,119 @@
+{
+	"schema": 1,
+	"id": "wells-pe",
+	"title": {
+		"fr": "Score de Wells pour l'embolie pulmonaire"
+	},
+	"inputs": [
+		{
+			"name": "dvt",
+			"type": "boolean",
+			"label": {
+				"fr": "Signes cliniques de thrombose veineuse profonde"
+			},
+			"points": 3
+		},
+		{
+			"name": "alt",
+			"type": "boolean",
+			"label": {
+				"fr": "Diagnostic alternatif moins probable que l'embolie pulmonaire"
+			},
+			"points": 3
+		},
+		{
+			"name": "hr",
+			"type": "boolean",
+			"label": {
+				"fr": "Fréquence cardiaque > 100/min"
+			},
+			"points": 1.5
+		},
+		{
+			"name": "immob",
+			"type": "boolean",
+			"label": {
+				"fr": "Immobilisation ≥ 3 jours ou chirurgie dans les 4 dernières semaines"
+			},
+			"points": 1.5
+		},
+		{
+			"name": "prior",
+			"type": "boolean",
+			"label": {
+				"fr": "Antécédent de thrombose veineuse profonde ou d'embolie pulmonaire"
+			},
+			"points": 1.5
+		},
+		{
+			"name": "hemoptysis",
+			"type": "boolean",
+			"label": {
+				"fr": "Hémoptysie"
+			},
+			"points": 1
+		},
+		{
+			"name": "cancer",
+			"type": "boolean",
+			"label": {
+				"fr": "Cancer actif"
+			},
+			"points": 1
+		}
+	],
+	"outputs": [
+		{
+			"name": "wells",
+			"label": {
+				"fr": "Score de Wells"
+			},
+			"decimals": 1,
+			"ranges": [
+				{
+					"max": 4,
+					"label": {
+						"fr": "Embolie pulmonaire peu probable"
+					}
+				},
+				{
+					"label": {
+						"fr": "Embolie pulmonaire probable"
+					},
+					"level": "warning"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {},
+			"expect": {
+				"wells": 0
+			}
+		},
+		{
+			"inputs": {
+				"dvt": 1,
+				"hr": 1
+			},
+			"expect": {
+				"wells": 4.5
+			}
+		},
+		{
+			"inputs": {
+				"dvt": 1,
+				"alt": 1,
+				"hr": 1,
+				"immob": 1,
+				"prior": 1,
+				"hemoptysis": 1,
+				"cancer": 1
+			},
+			"expect": {
+				"wells": 12.5
+			}
+		}
+	]
+}

@@ -1,0 +1,168 @@
+# MedicalCalculators
+
+Interactive clinical tools for MediaWiki: calculators, scores, scales and
+decision rules, described by a versioned JSON schema, rendered in articles
+and computed in the reader's browser.
+
+Status: early development (0.1). The schema is not frozen yet.
+
+## Writing a calculator
+
+Authors fill in the parameters of one generic wrapper template; there is no
+template per calculator. The wrapper template only contains:
+
+```wikitext
+<includeonly>{{#medicalcalculator:}}</includeonly>
+```
+
+Called without arguments, `{{#medicalcalculator:}}` reads every parameter its
+enclosing template was called with:
+
+```wikitext
+{{Calculateur médical
+| id = qtc-bazett
+| title_fr = QT corrigé (formule de Bazett)
+| input1_name = qt
+| input1_label_fr = Intervalle QT
+| input1_unit = ms
+| input1_min = 100
+| input1_max = 1000
+| input2_name = hr
+| input2_label_fr = Fréquence cardiaque
+| input2_unit = /min
+| input3_name = female
+| input3_type = boolean
+| input3_label_fr = Sexe féminin
+| output1_name = qtc
+| output1_label_fr = QT corrigé
+| output1_formula = qt / sqrt(60 / hr)
+| output1_unit = ms
+| output1_decimals = 0
+| output1_range1_below = 350
+| output1_range1_label_fr = QT court
+| output1_range2_max = if(female, 460, 440)
+| output1_range2_label_fr = Normal
+| output1_range3_label_fr = QT prolongé
+| test1 = qt=400; hr=75 => qtc=447
+}}
+```
+
+The full list of parameters is in the header of
+`includes/Definition/ParameterMapper.php`. Parameter names are in English;
+the wrapper template's TemplateData gives them localised labels. Text
+parameters always end with the code of their language (`title_fr`,
+`input1_label_fr`): the wiki's content language is required, and other
+languages (`title_en`, `input1_label_en`) are translations; only the content
+language is displayed for now.
+
+`references_fr` holds the sources of the whole calculator as `<ref>` tags
+(named references included): their footnote markers are shown next to the
+title and the citations join the reference list of the page, also when the
+calculator is transcluded elsewhere. A `<ref>` may be used in any other text
+too.
+
+`inputN_heading_fr` puts a heading above an input and starts a group: the
+inputs that follow belong to it, up to the next input with a heading. Use it
+to break a long list of criteria into parts.
+
+A definition can also be written directly as JSON, for tools flat parameters
+cannot express:
+
+```wikitext
+<medicalcalculator>{ "schema": 1, "id": "…", … }</medicalcalculator>
+```
+
+Both forms produce the same structure, described by `docs/schema-v1.json`;
+`tests/fixtures/definitions/` has complete examples.
+
+To show a calculator on another page, transclude it from the page that
+defines it (`<onlyinclude>`, labeled section transclusion). The copy links
+back to its origin and is not a second definition.
+
+## How values are computed
+
+- Each input is a variable: the entered number in the canonical (first) unit,
+  the points of the selected option of a choice, the points of a checked
+  boolean (0 when unchecked).
+- Outputs are computed in order and become variables for the outputs that
+  follow, with their unrounded value.
+- An output without a formula is the sum of the points of the inputs shown
+  (booleans, choices, numbers with bands): a score needs no formula.
+- The displayed value is rounded half away from zero to the output's
+  `decimals`, and the ranges are matched against that rounded value.
+- A range bound (`max`: value ≤ bound, `below`: value < bound) is a number or
+  an expression, so a threshold can depend on another input.
+- A number can be worth points by band (`inputN_bandK_max` or `_below`, and
+  `inputN_bandK_points`; the last band may be open-ended): the first band
+  that admits the value gives the points. They are added to a score like the
+  points of a choice, shown next to the field, and available to formulas as
+  `<name>_points`.
+- `inputN_show_if` is an expression over the inputs that precede it: the
+  input is shown only while it is true. Hidden, it counts for nothing (0 for
+  a boolean, no value otherwise), and so does whatever was entered in it.
+- `outputN_type = text` makes an output a conclusion chosen by conditions:
+  the first range whose `outputN_rangeK_when` is true is displayed; the last
+  range may have no condition and is then the "otherwise" case. While a
+  condition cannot be evaluated (an answer is missing), nothing is shown. In
+  tests, and as a variable for later outputs, its value is the number of the
+  range (`=> advice=2`).
+- A decision rule is an output whose formula yields 0 or 1
+  (`if(a >= 5 and b, 1, 0)`), with one range per verdict;
+  `outputN_hide_value = yes` then shows the verdict without the number.
+
+### Expression language
+
+Numbers (decimal point), variables, `+ - * / ^`, parentheses, comparisons
+(`== != < <= > >=`), `and`, `or`, `not`, `true`, `false`, and the functions
+`sqrt ln log10 exp abs floor ceil round(x[, decimals]) min max if(condition,
+then, else)`. Anything without a finite real result is an error, never `NaN`.
+
+The language is implemented twice, on purpose: in PHP
+(`includes/Expression/`), to run the tests embedded in a definition when a
+page is saved, and in JavaScript
+(`resources/ext.medicalCalculators/expression.js`), to compute in the
+browser. **Any change must be made in both**; `tests/fixtures/expressions.json`
+is run against both implementations.
+
+### Units
+
+The first unit of an input or output is the one formulas, limits, ranges and
+tests are expressed in. Other units convert to it with
+`canonical = displayed × factor + offset`. A unit may belong to a system
+(`si` or `us`); `$wgMedicalCalculatorsDefaultUnitSystem` picks the system
+displayed by default. A gear button at the bottom of a calculator opens the
+reader's unit preferences (kept in a cookie, applied to every calculator), and
+the unit of each field can still be changed on its own, so units may be mixed.
+
+## Appearance
+
+A calculator is drawn in a plain Codex-styled box. To make it look like the
+wiki's own boxes, name their class in `$wgMedicalCalculatorsBoxClass` (for
+instance `'wikimedica-box'`): the class is put on the calculator and the
+extension's own border, background, margins and width are dropped.
+
+## Safeguards
+
+- Validation is strict: unknown parameters and properties are errors.
+- Every definition must embed at least one test (inputs → expected outputs).
+- A page that defines an invalid calculator (schema error, failing test,
+  duplicate identifier in the page) cannot be saved; disable with
+  `$wgMedicalCalculatorsBlockInvalidSave = false`. Previewing shows the errors.
+- In the browser, a calculator runs its embedded tests before accepting any
+  input and disables itself if they fail.
+- Values entered by readers never leave the browser.
+
+## Not there yet
+
+- Index of calculators by identifier (wiki-wide uniqueness) and the API
+  module serving the definition of the approved revision.
+- Structured references.
+- TemplateData for the wrapper template; visual editor support.
+- FHIR export.
+
+## Tests
+
+```sh
+composer phpunit -- extensions/MedicalCalculators/tests/phpunit/unit
+node --test extensions/MedicalCalculators/tests/node/*.test.js
+```

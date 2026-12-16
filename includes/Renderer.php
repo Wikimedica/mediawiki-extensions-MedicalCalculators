@@ -1,0 +1,455 @@
+<?php
+
+namespace MediaWiki\Extension\MedicalCalculators;
+
+use MediaWiki\Html\Html;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\PPFrame;
+use MediaWiki\Title\Title;
+
+/**
+ * Renders a validated calculator definition as an HTML form.
+ *
+ * The form is complete without JavaScript (so it is laid out before the
+ * module loads, and prints); resources/ext.medicalCalculators/init.js then
+ * reads the definition from the data-mw-medcalc attribute and computes the
+ * results in the browser.
+ *
+ * The markup must not contain line breaks: it is returned to the parser as a
+ * strip item, which is put back before the block-level pass, and a line
+ * break would make that pass insert paragraphs in the form. Block texts
+ * (description, notes) are the exception: they are deliberately put on their
+ * own lines so that lists and paragraphs written by the author are rendered.
+ */
+class Renderer {
+
+	/** Placeholder shown while an output has no value. */
+	private const NO_VALUE = '—';
+
+	private Parser $parser;
+	private PPFrame $frame;
+
+	/** @var string Prefix making the element ids of this rendering unique in the page. */
+	private string $idPrefix;
+
+	/** @var bool Whether the points of checkboxes and options are shown. */
+	private bool $showPoints;
+
+	public function __construct(
+		private readonly string $language,
+		private readonly string $defaultUnitSystem,
+		private readonly string $boxClass = ''
+	) {
+	}
+
+	/**
+	 * @param Parser $parser
+	 * @param PPFrame $frame
+	 * @param array $definition Normalised definition.
+	 * @param int $instance Number of this calculator within the page, for unique ids.
+	 * @param bool $withAnchor Whether to give the calculator a linkable id;
+	 *   false when the same calculator is already present higher in the page.
+	 * @param Title|null $origin Page the calculator is transcluded from, if any.
+	 * @return string HTML
+	 */
+	public function render(
+		Parser $parser, PPFrame $frame, array $definition, int $instance, bool $withAnchor, ?Title $origin
+	): string {
+		$this->parser = $parser;
+		$this->frame = $frame;
+		$this->idPrefix = 'medcalc-' . $instance . '-';
+		// Points only mean something to the reader when an output adds them
+		// up; in a formula a checkbox is just a 0 or 1 flag.
+		$this->showPoints = false;
+		foreach ( $definition['outputs'] as $output ) {
+			if ( !isset( $output['formula'] ) && $output['type'] !== 'text' ) {
+				$this->showPoints = true;
+			}
+		}
+
+		$title = $this->inline( $definition['title'] );
+		if ( isset( $definition['references'] ) ) {
+			// <ref> tags: their footnote markers sit next to the title and the
+			// citations join the reference list of the page.
+			$title .= Html::rawElement(
+				'span',
+				[ 'class' => 'ext-medcalc-references' ],
+				$this->inline( $definition['references'] )
+			);
+		}
+		$html = Html::rawElement( 'div', [ 'class' => 'ext-medcalc-title' ], $title );
+
+		if ( isset( $definition['description'] ) ) {
+			$html .= $this->block( 'ext-medcalc-description', $definition['description'] );
+		}
+
+		$html .= Html::rawElement(
+			'div',
+			[ 'class' => 'ext-medcalc-inputs' ],
+			$this->renderInputs( $definition['inputs'] )
+		);
+
+		$outputs = '';
+		foreach ( $definition['outputs'] as $output ) {
+			if ( !$output['hidden'] ) {
+				$outputs .= $this->renderOutput( $output );
+			}
+		}
+		$html .= Html::rawElement( 'div', [ 'class' => 'ext-medcalc-outputs', 'aria-live' => 'polite' ], $outputs );
+
+		$html .= Html::element( 'div', [ 'class' => 'ext-medcalc-status', 'role' => 'alert', 'hidden' => true ] );
+		$html .= Html::element(
+			'div',
+			[ 'class' => 'ext-medcalc-nojs' ],
+			$parser->msg( 'medicalcalculators-nojs' )->text()
+		);
+
+		if ( isset( $definition['notes'] ) ) {
+			$html .= $this->block( 'ext-medcalc-notes', $definition['notes'] );
+		}
+
+		if ( $origin !== null ) {
+			$html .= Html::rawElement(
+				'div',
+				[ 'class' => 'ext-medcalc-origin' ],
+				$parser->recursiveTagParse(
+					$parser->msg( 'medicalcalculators-origin', $origin->getPrefixedText() )->plain(),
+					$frame
+				)
+			);
+		}
+
+		if ( $this->hasUnitSystems( $definition ) ) {
+			$html .= $this->renderSettingsButton();
+		}
+
+		return Html::rawElement(
+			'div',
+			[
+				// The wiki's own box class when it has one, so that calculators
+				// look like its other boxes.
+				'class' => [ 'ext-medcalc', $this->boxClass !== '' ? $this->boxClass : 'ext-medcalc--box' ],
+				'id' => $withAnchor ? 'calculator-' . $definition['id'] : null,
+				'data-mw-medcalc' => json_encode(
+					self::getClientDefinition( $definition ),
+					JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+				),
+			],
+			$html
+		);
+	}
+
+	/**
+	 * What the browser needs to compute: the definition without its texts.
+	 *
+	 * Texts are rendered on the server, and when they come from template
+	 * arguments they may hold parser strip markers that mean nothing outside
+	 * of this parse.
+	 */
+	public static function getClientDefinition( array $definition ): array {
+		$client = [ 'id' => $definition['id'], 'inputs' => [], 'outputs' => [], 'tests' => $definition['tests'] ];
+
+		foreach ( $definition['inputs'] as $input ) {
+			unset( $input['label'], $input['help'], $input['heading'], $input['codes'] );
+			foreach ( $input['options'] ?? [] as $k => $option ) {
+				unset( $input['options'][$k]['label'] );
+			}
+			$client['inputs'][] = $input;
+		}
+		foreach ( $definition['outputs'] as $output ) {
+			unset( $output['label'], $output['codes'] );
+			foreach ( $output['ranges'] ?? [] as $k => $range ) {
+				unset( $output['ranges'][$k]['label'], $output['ranges'][$k]['level'] );
+				// An empty PHP array would be encoded as a JSON list.
+				$output['ranges'][$k] = (object)$output['ranges'][$k];
+			}
+			$client['outputs'][] = $output;
+		}
+		foreach ( $client['tests'] as &$test ) {
+			$test['inputs'] = (object)$test['inputs'];
+		}
+
+		return $client;
+	}
+
+	/**
+	 * Index of the unit to display for a unit system: the first unit of that
+	 * system, else the first unit that belongs to no system, else the
+	 * canonical unit. Mirrored by pickUnit() in init.js.
+	 */
+	public static function pickUnit( array $units, string $system ): int {
+		foreach ( $units as $k => $unit ) {
+			if ( ( $unit['system'] ?? null ) === $system ) {
+				return $k;
+			}
+		}
+		foreach ( $units as $k => $unit ) {
+			if ( !isset( $unit['system'] ) ) {
+				return $k;
+			}
+		}
+		return 0;
+	}
+
+	private function hasUnitSystems( array $definition ): bool {
+		foreach ( array_merge( $definition['inputs'], $definition['outputs'] ) as $item ) {
+			foreach ( $item['units'] ?? [] as $unit ) {
+				if ( isset( $unit['system'] ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The gear button opening the reader's unit preferences; the dialog itself
+	 * is built in the browser, where the preference lives.
+	 */
+	private function renderSettingsButton(): string {
+		$label = $this->parser->msg( 'medicalcalculators-settings' )->text();
+		return Html::rawElement(
+			'div',
+			[ 'class' => 'ext-medcalc-footer' ],
+			Html::rawElement(
+				'button',
+				[
+					'type' => 'button',
+					'class' => 'cdx-button cdx-button--icon-only cdx-button--weight-quiet cdx-button--size-small'
+						. ' ext-medcalc-settings',
+					'title' => $label,
+					'aria-label' => $label,
+					'aria-haspopup' => 'dialog',
+				],
+				Html::element( 'span', [ 'class' => 'cdx-button__icon ext-medcalc-settings-icon', 'aria-hidden' => 'true' ] )
+			)
+		);
+	}
+
+	/**
+	 * The inputs, in groups: an input with a heading starts a group that
+	 * runs up to the next heading. Inputs before the first heading stand
+	 * alone.
+	 */
+	private function renderInputs( array $inputs ): string {
+		$html = '';
+		$group = null;
+		$closeGroup = function () use ( &$html, &$group ) {
+			if ( $group !== null ) {
+				$html .= Html::rawElement(
+					'div',
+					[ 'class' => 'ext-medcalc-group', 'role' => 'group', 'aria-labelledby' => $group['id'] ],
+					Html::rawElement(
+						'div',
+						[ 'class' => 'ext-medcalc-group-heading', 'id' => $group['id'] ],
+						$group['heading']
+					) . $group['fields']
+				);
+				$group = null;
+			}
+		};
+
+		foreach ( $inputs as $input ) {
+			if ( isset( $input['heading'] ) ) {
+				$closeGroup();
+				$group = [
+					'id' => $this->idPrefix . $input['name'] . '-group',
+					'heading' => $this->inline( $input['heading'] ),
+					'fields' => '',
+				];
+			}
+			if ( $group !== null ) {
+				$group['fields'] .= $this->renderInput( $input );
+			} else {
+				$html .= $this->renderInput( $input );
+			}
+		}
+		$closeGroup();
+
+		return $html;
+	}
+
+	private function renderInput( array $input ): string {
+		$id = $this->idPrefix . $input['name'];
+		$label = $this->inline( $input['label'] );
+
+		switch ( $input['type'] ) {
+			case 'boolean':
+				$html = $this->renderToggle( 'checkbox', $id, null, null, $label, $input['points'] );
+				break;
+
+			case 'choice':
+				$html = Html::rawElement( 'div', [ 'class' => 'ext-medcalc-label', 'id' => $id . '-label' ], $label );
+				foreach ( $input['options'] as $k => $option ) {
+					$html .= $this->renderToggle(
+						'radio',
+						$id . '-' . $k,
+						$id,
+						(string)$k,
+						$this->inline( $option['label'] ),
+						$option['points']
+					);
+				}
+				break;
+
+			default:
+				$control = Html::rawElement(
+					'div',
+					[ 'class' => 'cdx-text-input' ],
+					Html::element( 'input', [
+						'id' => $id,
+						'class' => 'cdx-text-input__input ext-medcalc-number',
+						'type' => 'text',
+						'inputmode' => 'decimal',
+						'autocomplete' => 'off',
+						'size' => 8,
+					] )
+				);
+				$html = Html::rawElement( 'label', [ 'class' => 'ext-medcalc-label', 'for' => $id ], $label )
+					. Html::rawElement(
+						'div',
+						[ 'class' => 'ext-medcalc-control' ],
+						$control . $this->renderUnits( $input['units'] ?? [] )
+						// The points the entered value is worth, filled in by the script.
+						. ( isset( $input['bands'] ) && $this->showPoints
+							? Html::element( 'span', [ 'class' => 'ext-medcalc-points ext-medcalc-band-points' ] )
+							: '' )
+					);
+		}
+
+		if ( isset( $input['help'] ) ) {
+			$html .= Html::rawElement( 'div', [ 'class' => 'ext-medcalc-help' ], $this->inline( $input['help'] ) );
+		}
+		$html .= Html::element( 'div', [ 'class' => 'ext-medcalc-message', 'role' => 'status' ] );
+
+		$attributes = [
+			'class' => 'ext-medcalc-field ext-medcalc-field--' . $input['type'],
+			'data-input' => $input['name'],
+		];
+		if ( $input['type'] === 'choice' ) {
+			$attributes['role'] = 'radiogroup';
+			$attributes['aria-labelledby'] = $id . '-label';
+		}
+		return Html::rawElement( 'div', $attributes, $html );
+	}
+
+	/**
+	 * A Codex checkbox or radio button, with the points it is worth.
+	 */
+	private function renderToggle(
+		string $type, string $id, ?string $group, ?string $value, string $label, float $points
+	): string {
+		$class = 'cdx-' . $type;
+		$points = $this->showPoints ? ' ' . Html::element(
+			'span',
+			[ 'class' => 'ext-medcalc-points' ],
+			( $points > 0 ? '+' : '' ) . $this->formatNumber( $points )
+		) : '';
+
+		return Html::rawElement(
+			'div',
+			[ 'class' => $class ],
+			Html::rawElement(
+				'div',
+				[ 'class' => $class . '__wrapper' ],
+				Html::element( 'input', [
+					'id' => $id,
+					'class' => $class . '__input',
+					'type' => $type,
+					'name' => $group,
+					'value' => $value,
+				] )
+				. Html::element( 'span', [ 'class' => $class . '__icon' ] )
+				. Html::rawElement(
+					'div',
+					[ 'class' => $class . '__label cdx-label' ],
+					Html::rawElement(
+						'label',
+						[ 'class' => 'cdx-label__label', 'for' => $id ],
+						Html::rawElement( 'span', [ 'class' => 'cdx-label__label__text' ], $label . $points )
+					)
+				)
+			)
+		);
+	}
+
+	private function renderOutput( array $output ): string {
+		$html = Html::rawElement( 'span', [ 'class' => 'ext-medcalc-output-label' ], $this->inline( $output['label'] ) );
+		if ( !$output['hideValue'] ) {
+			$html .= Html::rawElement(
+				'span',
+				[ 'class' => 'ext-medcalc-output-result' ],
+				Html::element( 'span', [ 'class' => 'ext-medcalc-output-value' ], self::NO_VALUE )
+				. $this->renderUnits( $output['units'] ?? [] )
+			);
+		}
+
+		foreach ( $output['ranges'] ?? [] as $k => $range ) {
+			$html .= Html::rawElement(
+				'div',
+				[
+					// Classes: ext-medcalc-range--neutral, --good, --warning, --danger
+					'class' => 'ext-medcalc-range ext-medcalc-range--' . ( $range['level'] ?? 'neutral' ),
+					'data-range' => $k,
+					'hidden' => true,
+				],
+				$this->inline( $range['label'] )
+			);
+		}
+		$html .= Html::element( 'div', [ 'class' => 'ext-medcalc-message', 'role' => 'status' ] );
+
+		return Html::rawElement( 'div', [ 'class' => 'ext-medcalc-output', 'data-output' => $output['name'] ], $html );
+	}
+
+	/**
+	 * The unit of an input or output: plain text when there is only one, a
+	 * selector otherwise.
+	 */
+	private function renderUnits( array $units ): string {
+		if ( !$units ) {
+			return '';
+		}
+		if ( count( $units ) === 1 ) {
+			return Html::element( 'span', [ 'class' => 'ext-medcalc-unit' ], $units[0]['code'] );
+		}
+
+		$selected = self::pickUnit( $units, $this->defaultUnitSystem );
+		$options = '';
+		foreach ( $units as $k => $unit ) {
+			$options .= Html::element( 'option', [ 'value' => $k, 'selected' => $k === $selected ], $unit['code'] );
+		}
+		return Html::rawElement(
+			'select',
+			[
+				'class' => 'cdx-select ext-medcalc-unit-select',
+				'aria-label' => $this->parser->msg( 'medicalcalculators-unit' )->text(),
+			],
+			$options
+		);
+	}
+
+	/** Text in the display language. */
+	private function pick( array $text ): string {
+		return $text[$this->language] ?? reset( $text );
+	}
+
+	/** Wikitext rendered inline: links, formatting and references, no paragraphs. */
+	private function inline( array $text ): string {
+		return $this->parser->recursiveTagParse( str_replace( "\n", ' ', trim( $this->pick( $text ) ) ), $this->frame );
+	}
+
+	/** Wikitext rendered as a block: lists and paragraphs are allowed. */
+	private function block( string $class, array $text ): string {
+		return Html::rawElement(
+			'div',
+			[ 'class' => $class ],
+			"\n" . $this->parser->recursiveTagParse( trim( $this->pick( $text ) ), $this->frame ) . "\n"
+		);
+	}
+
+	private function formatNumber( float $number ): string {
+		return $this->parser->getTargetLanguage()->formatNum(
+			(string)json_encode( $number == (int)$number ? (int)$number : $number )
+		);
+	}
+}

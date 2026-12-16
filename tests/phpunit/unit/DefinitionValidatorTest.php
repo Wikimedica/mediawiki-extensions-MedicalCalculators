@@ -1,0 +1,272 @@
+<?php
+
+namespace MediaWiki\Extension\MedicalCalculators\Tests\Unit;
+
+use MediaWiki\Extension\MedicalCalculators\Calculator;
+use MediaWiki\Extension\MedicalCalculators\Definition\DefinitionValidator;
+use MediaWiki\Extension\MedicalCalculators\Renderer;
+use MediaWikiUnitTestCase;
+
+/**
+ * @covers \MediaWiki\Extension\MedicalCalculators\Definition\DefinitionValidator
+ * @covers \MediaWiki\Extension\MedicalCalculators\Calculator
+ */
+class DefinitionValidatorTest extends MediaWikiUnitTestCase {
+
+	private const FIXTURES = __DIR__ . '/../../fixtures/definitions';
+
+	private static function load( string $id ): array {
+		return json_decode( file_get_contents( self::FIXTURES . "/$id.json" ), true );
+	}
+
+	private function validate( $definition ): array {
+		return ( new DefinitionValidator( 'fr' ) )->validate( $definition );
+	}
+
+	/** Error codes of a definition, without their parameters. */
+	private function errorCodes( $definition ): array {
+		return array_column( $this->validate( $definition )[1], 0 );
+	}
+
+	public static function provideFixtures(): iterable {
+		foreach ( glob( self::FIXTURES . '/*.json' ) as $file ) {
+			yield basename( $file, '.json' ) => [ basename( $file, '.json' ) ];
+		}
+	}
+
+	/**
+	 * The example definitions are valid and their embedded tests pass.
+	 *
+	 * @dataProvider provideFixtures
+	 */
+	public function testFixtureIsValid( string $id ) {
+		[ $normalised, $errors ] = $this->validate( self::load( $id ) );
+		$this->assertSame( [], $errors );
+		$this->assertSame( $id, $normalised['id'] );
+	}
+
+	/**
+	 * The definition sent to the browser is JSON the JavaScript engine can
+	 * read: empty maps must not turn into lists.
+	 *
+	 * @dataProvider provideFixtures
+	 */
+	public function testClientDefinition( string $id ) {
+		[ $normalised ] = $this->validate( self::load( $id ) );
+		$client = json_decode( json_encode( Renderer::getClientDefinition( $normalised ) ) );
+
+		foreach ( $client->tests as $test ) {
+			$this->assertIsObject( $test->inputs );
+		}
+		foreach ( $client->outputs as $output ) {
+			$this->assertObjectNotHasProperty( 'label', $output );
+			foreach ( $output->ranges ?? [] as $range ) {
+				$this->assertIsObject( $range );
+			}
+		}
+	}
+
+	public function testDefaults() {
+		[ $normalised ] = $this->validate( [
+			'schema' => 1,
+			'id' => 'demo',
+			'title' => [ 'fr' => 'Démo' ],
+			'inputs' => [
+				[ 'name' => 'a', 'label' => [ 'fr' => 'A' ], 'units' => [ [ 'code' => 'kg' ] ] ],
+				[ 'name' => 'b', 'type' => 'boolean', 'label' => [ 'fr' => 'B' ] ],
+			],
+			'outputs' => [
+				[ 'name' => 'score', 'label' => [ 'fr' => 'Score' ] ],
+				[ 'name' => 'double', 'label' => [ 'fr' => 'Double' ], 'formula' => 'a * 2' ],
+			],
+			'tests' => [ [ 'inputs' => [ 'a' => 1.26, 'b' => 1 ], 'expect' => [ 'score' => 1, 'double' => 2.5 ] ] ],
+		] );
+
+		$this->assertSame( 'number', $normalised['inputs'][0]['type'] );
+		$this->assertSame( [ 'code' => 'kg', 'factor' => 1.0, 'offset' => 0.0 ], $normalised['inputs'][0]['units'][0] );
+		$this->assertSame( 1.0, $normalised['inputs'][1]['points'] );
+		$this->assertSame( 0, $normalised['outputs'][0]['decimals'], 'A sum of points is a whole number' );
+		$this->assertSame( 1, $normalised['outputs'][1]['decimals'] );
+		$this->assertFalse( $normalised['outputs'][0]['hidden'] );
+	}
+
+	public static function provideInvalid(): iterable {
+		$set = static function ( array $path, $value ): callable {
+			return static function ( array &$definition ) use ( $path, $value ) {
+				$target = &$definition;
+				foreach ( $path as $key ) {
+					$target = &$target[$key];
+				}
+				$target = $value;
+			};
+		};
+
+		yield 'schema version' => [ $set( [ 'schema' ], 2 ), 'schema' ];
+		yield 'unknown root property' => [ $set( [ 'formula' ], 'qt' ), 'unknown-property' ];
+		yield 'uppercase id' => [ $set( [ 'id' ], 'QTc' ), 'id' ];
+		yield 'missing title' => [ $set( [ 'title' ], null ), 'missing' ];
+		yield 'title without the wiki language' => [ $set( [ 'title' ], [ 'en' => 'Corrected QT' ] ), 'text-language' ];
+		yield 'no inputs' => [ $set( [ 'inputs' ], [] ), 'empty-list' ];
+		yield 'no tests' => [ $set( [ 'tests' ], [] ), 'empty-list' ];
+		yield 'reserved input name' => [ $set( [ 'inputs', 0, 'name' ], 'sqrt' ), 'name' ];
+		yield 'duplicate name' => [ $set( [ 'inputs', 1, 'name' ], 'qt' ), 'duplicate-name' ];
+		yield 'output named like an input' => [ $set( [ 'outputs', 0, 'name' ], 'qt' ), 'duplicate-name' ];
+		yield 'unknown input type' => [ $set( [ 'inputs', 0, 'type' ], 'text' ), 'invalid' ];
+		yield 'points on a number' => [ $set( [ 'inputs', 0, 'points' ], 2 ), 'unknown-property' ];
+		yield 'mistyped limit' => [ $set( [ 'inputs', 0, 'maximum' ], 500 ), 'unknown-property' ];
+		yield 'min above max' => [ $set( [ 'inputs', 0, 'min' ], 2000 ), 'min-max' ];
+		yield 'unknown unit system' => [ $set( [ 'inputs', 0, 'units', 0, 'system' ], 'imperial' ), 'invalid' ];
+		yield 'factor on the canonical unit' => [ $set( [ 'inputs', 0, 'units', 0, 'factor' ], 1000 ), 'unit-canonical' ];
+		yield 'zero factor' => [ $set( [ 'inputs', 0, 'units', 1 ], [ 'code' => 's', 'factor' => 0 ] ), 'invalid' ];
+		yield 'syntax error in a formula' => [ $set( [ 'outputs', 0, 'formula' ], 'qt / sqrt(60 / hr' ), 'expression' ];
+		yield 'unknown variable in a formula' => [ $set( [ 'outputs', 0, 'formula' ], 'qt / rr' ), 'unknown-variable' ];
+		yield 'formula using its own output' => [ $set( [ 'outputs', 0, 'formula' ], 'qtc + 1' ), 'unknown-variable' ];
+		yield 'too many decimals' => [ $set( [ 'outputs', 0, 'decimals' ], 11 ), 'invalid' ];
+		yield 'range with two bounds' => [ $set( [ 'outputs', 0, 'ranges', 0, 'max' ], 300 ), 'range-bounds' ];
+		yield 'unbounded range before the last' => [ $set( [ 'outputs', 0, 'ranges', 0, 'below' ], null ), 'range-unbounded' ];
+		yield 'unknown variable in a bound' => [ $set( [ 'outputs', 0, 'ranges', 1, 'max' ], 'if(male, 440, 460)' ), 'unknown-variable' ];
+		yield 'unknown range level' => [ $set( [ 'outputs', 0, 'ranges', 0, 'level' ], 'red' ), 'invalid' ];
+		yield 'hidden only output' => [ $set( [ 'outputs', 0, 'hidden' ], true ), 'no-visible-output' ];
+		yield 'test on an unknown input' => [ $set( [ 'tests', 0, 'inputs', 'rr' ], 1 ), 'test-input' ];
+		yield 'test on an unknown output' => [ $set( [ 'tests', 0, 'expect', 'qt2' ], 1 ), 'test-output' ];
+		yield 'test value outside the limits' => [ $set( [ 'tests', 0, 'inputs', 'qt' ], 5000 ), 'test-value' ];
+		yield 'boolean test value' => [ $set( [ 'tests', 0, 'inputs', 'female' ], 2 ), 'test-value' ];
+		yield 'wrong expectation' => [ $set( [ 'tests', 1, 'expect', 'qtc' ], 440 ), 'test-failed' ];
+		yield 'test without all the inputs' => [ $set( [ 'tests', 0, 'inputs' ], [ 'qt' => 400 ] ), 'test-no-result' ];
+	}
+
+	/**
+	 * @dataProvider provideInvalid
+	 */
+	public function testInvalid( callable $break, string $expectedError ) {
+		$definition = self::load( 'qtc-bazett' );
+		$break( $definition );
+
+		[ $normalised, $errors ] = $this->validate( $definition );
+		$this->assertNull( $normalised );
+		$this->assertContains( $expectedError, array_column( $errors, 0 ) );
+	}
+
+	public function testNotAnObject() {
+		$this->assertSame( [ 'not-object' ], $this->errorCodes( 'qtc' ) );
+		$this->assertSame( [ 'not-object' ], $this->errorCodes( [ 1, 2 ] ) );
+	}
+
+	public function testScoreNeedsPoints() {
+		$definition = self::load( 'qtc-bazett' );
+		unset( $definition['outputs'][0]['formula'], $definition['inputs'][2] );
+		unset( $definition['outputs'][0]['ranges'], $definition['tests'][2]['inputs']['female'] );
+		$this->assertContains( 'no-points', $this->errorCodes( $definition ) );
+	}
+
+	public function testChoiceTestValueMustBeAnOption() {
+		$definition = self::load( 'glasgow-coma-scale' );
+		$definition['tests'][0]['inputs']['eye'] = 5;
+		$this->assertContains( 'test-value', $this->errorCodes( $definition ) );
+	}
+
+	/**
+	 * The interpretation follows the displayed (rounded) value, and a bound
+	 * may depend on another input.
+	 */
+	public function testRanges() {
+		[ $normalised ] = $this->validate( self::load( 'qtc-bazett' ) );
+		$calculator = new Calculator( $normalised );
+		$range = static function ( float $qt, int $female ) use ( $calculator ) {
+			$variables = $calculator->getVariablesForTest( [ 'qt' => $qt, 'hr' => 60, 'female' => $female ] );
+			return $calculator->compute( $variables )['qtc']['range'];
+		};
+
+		$this->assertSame( 0, $range( 349, 0 ), 'Below 350 is short' );
+		$this->assertSame( 1, $range( 350, 0 ), '"below" excludes its bound' );
+		$this->assertSame( 1, $range( 349.6, 0 ), 'Displayed as 350, so interpreted as 350' );
+		$this->assertSame( 1, $range( 440, 0 ), '"max" includes its bound' );
+		$this->assertSame( 2, $range( 450, 0 ), 'Prolonged for a man' );
+		$this->assertSame( 1, $range( 450, 1 ), 'Normal for a woman' );
+		$this->assertSame( 3, $range( 501, 1 ) );
+	}
+
+	public function testMissingValue() {
+		[ $normalised ] = $this->validate( self::load( 'serum-osmolality' ) );
+		$calculator = new Calculator( $normalised );
+		$results = $calculator->compute(
+			$calculator->getVariablesForTest( [ 'na' => 140, 'glucose' => 5, 'urea' => 5 ] )
+		);
+
+		$this->assertSame( 290.0, $results['osm']['value'], 'An output only needs the inputs it uses' );
+		$this->assertNull( $results['gap']['value'] );
+		$this->assertNull( $results['gap']['range'] );
+		$this->assertSame( 'missing-value', $results['gap']['error'] );
+	}
+
+	public function testBands() {
+		$definition = self::load( 'curb-65' );
+		[ $normalised, $errors ] = $this->validate( $definition );
+		$this->assertSame( [], $errors );
+		$this->assertSame( [ [ 'max' => 7.0, 'points' => 0.0 ], [ 'points' => 1.0 ] ], $normalised['inputs'][1]['bands'] );
+
+		// Only the last band may be open-ended.
+		$broken = $definition;
+		$broken['inputs'][1]['bands'] = [ [ 'points' => 0 ], [ 'max' => 7, 'points' => 1 ] ];
+		$this->assertContains( [ 'range-unbounded', 'input2_band1' ], $this->validate( $broken )[1] );
+
+		$broken = $definition;
+		unset( $broken['inputs'][1]['bands'][0]['points'] );
+		$this->assertContains( [ 'missing', 'input2_band1', 'points' ], $this->validate( $broken )[1] );
+
+		// The points of a banded number are a variable of their own.
+		$broken = $definition;
+		$broken['outputs'][0]['name'] = 'urea_points';
+		$this->assertContains( [ 'duplicate-name', 'output1', 'urea_points' ], $this->validate( $broken )[1] );
+
+		// The same score written as a formula.
+		$formula = $definition;
+		$formula['outputs'][0]['formula'] = 'confusion + urea_points + rr_points + low_bp + age_points';
+		$this->assertSame( [], $this->validate( $formula )[1] );
+	}
+
+	public function testShowIf() {
+		$definition = self::load( 'pecarn-head' );
+		$this->assertSame( [], $this->validate( $definition )[1] );
+
+		// A condition may only use the inputs that precede it.
+		$broken = $definition;
+		$broken['inputs'][1]['showIf'] = 'vomiting';
+		$this->assertContains( [ 'unknown-variable', 'input2', 'vomiting' ], $this->validate( $broken )[1] );
+
+		$broken = $definition;
+		$broken['inputs'][3]['showIf'] = 'age ==';
+		$this->assertSame( 'expression', $this->validate( $broken )[1][0][0] );
+	}
+
+	public function testTextOutput() {
+		$definition = self::load( 'pecarn-head' );
+		[ $normalised, $errors ] = $this->validate( $definition );
+		$this->assertSame( [], $errors );
+		$this->assertSame( 'text', $normalised['outputs'][0]['type'] );
+		$this->assertTrue( $normalised['outputs'][0]['hideValue'] );
+
+		// Every range but the last needs its condition.
+		$broken = $definition;
+		unset( $broken['outputs'][0]['ranges'][1]['when'] );
+		$this->assertContains( [ 'missing', 'output1_range2', 'when' ], $this->validate( $broken )[1] );
+
+		// A text output has no formula, and a number output no conditions.
+		$broken = $definition;
+		$broken['outputs'][0]['formula'] = '1';
+		$this->assertContains( [ 'unknown-property', 'output1', 'formula' ], $this->validate( $broken )[1] );
+
+		$broken = self::load( 'curb-65' );
+		$broken['outputs'][0]['ranges'][0]['when'] = 'confusion';
+		$this->assertContains( [ 'unknown-property', 'output1_range1', 'when' ], $this->validate( $broken )[1] );
+
+		// A test expects a text output by the number of its range.
+		$broken = $definition;
+		$broken['tests'][0]['expect']['advice'] = 5;
+		$this->assertContains( [ 'test-value', '1', 'advice' ], $this->validate( $broken )[1] );
+
+		$broken = $definition;
+		$broken['tests'][0]['expect']['advice'] = 4;
+		$this->assertContains( [ 'test-failed', '1', 'advice', '4', '3' ], $this->validate( $broken )[1] );
+	}
+}

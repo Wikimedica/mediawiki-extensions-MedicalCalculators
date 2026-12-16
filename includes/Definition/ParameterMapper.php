@@ -1,0 +1,287 @@
+<?php
+
+namespace MediaWiki\Extension\MedicalCalculators\Definition;
+
+/**
+ * Builds a calculator definition from flat template parameters.
+ *
+ * Authors fill in the parameters of a wrapper template (input1_label,
+ * output1_formula, output1_range2_max…); this class turns them into the
+ * nested structure described by docs/schema-v1.json. It only reshapes and
+ * parses: checking that the result makes sense is DefinitionValidator's job.
+ *
+ * Parameters (N and K are 1-based indexes; gaps are allowed):
+ *
+ *   id, title, description, notes, references
+ *   testN                        "a=1; b=2 => x=3; y=4"
+ *
+ *   inputN_name, inputN_type, inputN_label, inputN_help
+ *   inputN_heading               starts a group of inputs, up to the next heading
+ *   inputN_show_if               expression: the input is only shown when it is true
+ *   inputN_bandK_max, inputN_bandK_below, inputN_bandK_points   points a number is worth, by band
+ *   inputN_unit, inputN_unit_system
+ *   inputN_unitK, inputN_unitK_system, inputN_unitK_factor, inputN_unitK_offset   (K >= 2)
+ *   inputN_min, inputN_max, inputN_warn_min, inputN_warn_max
+ *   inputN_points
+ *   inputN_optionK_label, inputN_optionK_points
+ *   inputN_loinc, inputN_snomed
+ *
+ *   outputN_name, outputN_label, outputN_formula, outputN_decimals, outputN_hidden, outputN_hide_value
+ *   outputN_unit, outputN_unit_system, outputN_unit_decimals
+ *   outputN_unitK, outputN_unitK_system, outputN_unitK_factor, outputN_unitK_offset, outputN_unitK_decimals
+ *   outputN_rangeK_max, outputN_rangeK_below, outputN_rangeK_label, outputN_rangeK_level
+ *   outputN_type                 "text": the output is the first range whose outputN_rangeK_when is true
+ *   outputN_loinc, outputN_snomed
+ *
+ * Text parameters (title, description, notes, label, help) always end with the
+ * code of the language they are written in (title_fr, input1_label_fr…); the
+ * wiki's content language is required, other languages are translations.
+ */
+class ParameterMapper {
+
+	public const SCHEMA_VERSION = 1;
+
+	private const CODE_SYSTEMS = [
+		'loinc' => 'http://loinc.org',
+		'snomed' => 'http://snomed.info/sct',
+	];
+
+	/** Language code every text parameter ends with (title_fr, input1_label_en…). */
+	private const LANGUAGE_SUFFIX = '_([a-z]{2,3})';
+
+	/** Text parameters written without their language code. */
+	private const TEXT_WITHOUT_LANGUAGE =
+		'/^(?:title|description|notes|references|input[0-9]+_(?:label|help|heading|option[0-9]+_label)|output[0-9]+_(?:label|range[0-9]+_label))$/';
+
+	/** @var array[] Errors as [ message key suffix, parameters… ]. */
+	private array $errors = [];
+
+	public function __construct( private readonly string $contentLanguage ) {
+	}
+
+	/**
+	 * @param array<string|int,string> $parameters Expanded template arguments.
+	 * @return array{0:array,1:array[]} The definition and the mapping errors.
+	 */
+	public function map( array $parameters ): array {
+		$this->errors = [];
+		$definition = [ 'schema' => self::SCHEMA_VERSION ];
+		$items = [ 'input' => [], 'output' => [] ];
+		$tests = [];
+
+		foreach ( $parameters as $name => $value ) {
+			$name = (string)$name;
+			$value = trim( (string)$value );
+			if ( $value === '' ) {
+				// The visual editor leaves empty parameters behind.
+				continue;
+			}
+
+			if ( preg_match( self::TEXT_WITHOUT_LANGUAGE, $name ) ) {
+				$this->errors[] = [ 'param-language', $name, $name . '_' . $this->contentLanguage ];
+			} elseif ( $name === 'id' ) {
+				$definition['id'] = $value;
+			} elseif ( preg_match( '/^(title|description|notes|references)' . self::LANGUAGE_SUFFIX . '$/', $name, $m ) ) {
+				$definition[$m[1]][$m[2]] = $value;
+			} elseif ( preg_match( '/^test([0-9]+)$/', $name, $m ) ) {
+				$test = $this->parseTest( $name, $value );
+				if ( $test !== null ) {
+					$tests[(int)$m[1]] = $test;
+				}
+			} elseif ( preg_match( '/^(input|output)([0-9]+)_(.+)$/', $name, $m ) ) {
+				$item = &$items[$m[1]][(int)$m[2]];
+				$item ??= [];
+				$known = $m[1] === 'input'
+					? $this->mapInputField( $item, $m[3], $name, $value )
+					: $this->mapOutputField( $item, $m[3], $name, $value );
+				unset( $item );
+				if ( !$known ) {
+					$this->errors[] = [ 'unknown-param', $name ];
+				}
+			} else {
+				$this->errors[] = [ 'unknown-param', $name ];
+			}
+		}
+
+		$definition['inputs'] = array_map( [ $this, 'finishItem' ], self::toList( $items['input'] ) );
+		$definition['outputs'] = array_map( [ $this, 'finishItem' ], self::toList( $items['output'] ) );
+		$definition['tests'] = self::toList( $tests );
+
+		return [ $definition, $this->errors ];
+	}
+
+	/**
+	 * Parse a number the way authors write it: a decimal comma and a
+	 * typographic minus sign are accepted.
+	 */
+	public static function parseNumber( string $value ): ?float {
+		$value = str_replace( [ ',', "\u{2212}" ], [ '.', '-' ], trim( $value ) );
+		if ( !preg_match( '/^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/', $value ) ) {
+			return null;
+		}
+		return (float)$value;
+	}
+
+	private function mapInputField( array &$input, string $field, string $name, string $value ): bool {
+		if ( $this->mapCommonField( $input, $field, $name, $value ) ) {
+			return true;
+		}
+
+		if ( $field === 'type' ) {
+			$input['type'] = $value;
+		} elseif ( $field === 'show_if' ) {
+			$input['showIf'] = $value;
+		} elseif ( preg_match( '/^band([0-9]+)_(max|below|points)$/', $field, $m ) ) {
+			$input['bands'][(int)$m[1]][$m[2]] = $this->number( $name, $value );
+		} elseif ( preg_match( '/^(help|heading)' . self::LANGUAGE_SUFFIX . '$/', $field, $m ) ) {
+			$input[$m[1]][$m[2]] = $value;
+		} elseif ( $field === 'min' || $field === 'max' || $field === 'points' ) {
+			$input[$field] = $this->number( $name, $value );
+		} elseif ( $field === 'warn_min' ) {
+			$input['warnMin'] = $this->number( $name, $value );
+		} elseif ( $field === 'warn_max' ) {
+			$input['warnMax'] = $this->number( $name, $value );
+		} elseif ( preg_match( '/^option([0-9]+)_points$/', $field, $m ) ) {
+			$input['options'][(int)$m[1]]['points'] = $this->number( $name, $value );
+		} elseif ( preg_match( '/^option([0-9]+)_label' . self::LANGUAGE_SUFFIX . '$/', $field, $m ) ) {
+			$input['options'][(int)$m[1]]['label'][$m[2]] = $value;
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	private function mapOutputField( array &$output, string $field, string $name, string $value ): bool {
+		if ( $this->mapCommonField( $output, $field, $name, $value ) ) {
+			return true;
+		}
+
+		if ( $field === 'formula' ) {
+			$output['formula'] = $value;
+		} elseif ( $field === 'type' ) {
+			$output['type'] = $value;
+		} elseif ( preg_match( '/^range([0-9]+)_when$/', $field, $m ) ) {
+			$output['ranges'][(int)$m[1]]['when'] = $value;
+		} elseif ( $field === 'decimals' ) {
+			$output['decimals'] = $this->integer( $name, $value );
+		} elseif ( $field === 'hidden' ) {
+			$output['hidden'] = $this->boolean( $name, $value );
+		} elseif ( $field === 'hide_value' ) {
+			$output['hideValue'] = $this->boolean( $name, $value );
+		} elseif ( preg_match( '/^unit([0-9]*)_decimals$/', $field, $m ) ) {
+			$output['units'][$m[1] === '' ? 1 : (int)$m[1]]['decimals'] = $this->integer( $name, $value );
+		} elseif ( preg_match( '/^range([0-9]+)_(max|below)$/', $field, $m ) ) {
+			// A bound is either a number or an expression (if(female, 460, 440)).
+			$output['ranges'][(int)$m[1]][$m[2]] = self::parseNumber( $value ) ?? $value;
+		} elseif ( preg_match( '/^range([0-9]+)_level$/', $field, $m ) ) {
+			$output['ranges'][(int)$m[1]]['level'] = $value;
+		} elseif ( preg_match( '/^range([0-9]+)_label' . self::LANGUAGE_SUFFIX . '$/', $field, $m ) ) {
+			$output['ranges'][(int)$m[1]]['label'][$m[2]] = $value;
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	/** Fields shared by inputs and outputs. */
+	private function mapCommonField( array &$item, string $field, string $name, string $value ): bool {
+		if ( $field === 'name' ) {
+			$item['name'] = $value;
+		} elseif ( isset( self::CODE_SYSTEMS[$field] ) ) {
+			$item['codes'][] = [ 'system' => self::CODE_SYSTEMS[$field], 'code' => $value ];
+		} elseif ( preg_match( '/^label' . self::LANGUAGE_SUFFIX . '$/', $field, $m ) ) {
+			$item['label'][$m[1]] = $value;
+		} elseif ( preg_match( '/^unit([0-9]*)$/', $field, $m ) ) {
+			$item['units'][$m[1] === '' ? 1 : (int)$m[1]]['code'] = $value;
+		} elseif ( preg_match( '/^unit([0-9]*)_system$/', $field, $m ) ) {
+			$item['units'][$m[1] === '' ? 1 : (int)$m[1]]['system'] = $value;
+		} elseif ( preg_match( '/^unit([0-9]+)_(factor|offset)$/', $field, $m ) ) {
+			$item['units'][(int)$m[1]][$m[2]] = $this->number( $name, $value );
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	/** Turn the index-keyed sub-lists of an input or output into lists. */
+	private function finishItem( array $item ): array {
+		foreach ( [ 'units', 'options', 'ranges', 'bands' ] as $key ) {
+			if ( isset( $item[$key] ) ) {
+				$item[$key] = self::toList( $item[$key] );
+			}
+		}
+		return $item;
+	}
+
+	private static function toList( array $indexed ): array {
+		ksort( $indexed );
+		return array_values( $indexed );
+	}
+
+	/**
+	 * @param string $name
+	 * @param string $value "a=1; b=2 => x=3; y=4"
+	 * @return array|null
+	 */
+	private function parseTest( string $name, string $value ): ?array {
+		$sides = explode( '=>', $value );
+		if ( count( $sides ) === 2 ) {
+			$inputs = $this->parseAssignments( $sides[0] );
+			$expect = $this->parseAssignments( $sides[1] );
+			if ( $inputs !== null && $expect ) {
+				return [ 'inputs' => $inputs, 'expect' => $expect ];
+			}
+		}
+		$this->errors[] = [ 'param-test', $name ];
+		return null;
+	}
+
+	/**
+	 * @param string $text "a=1; b=2"
+	 * @return array<string,float>|null Null on a syntax error.
+	 */
+	private function parseAssignments( string $text ): ?array {
+		$values = [];
+		foreach ( explode( ';', $text ) as $assignment ) {
+			if ( trim( $assignment ) === '' ) {
+				continue;
+			}
+			$parts = explode( '=', $assignment );
+			$number = count( $parts ) === 2 ? self::parseNumber( $parts[1] ) : null;
+			$variable = trim( $parts[0] );
+			if ( $number === null || $variable === '' || isset( $values[$variable] ) ) {
+				return null;
+			}
+			$values[$variable] = $number;
+		}
+		return $values;
+	}
+
+	private function number( string $name, string $value ): ?float {
+		$number = self::parseNumber( $value );
+		if ( $number === null ) {
+			$this->errors[] = [ 'param-number', $name, $value ];
+		}
+		return $number;
+	}
+
+	private function integer( string $name, string $value ): ?int {
+		if ( !preg_match( '/^[0-9]+$/', $value ) ) {
+			$this->errors[] = [ 'param-number', $name, $value ];
+			return null;
+		}
+		return (int)$value;
+	}
+
+	private function boolean( string $name, string $value ): ?bool {
+		$value = strtolower( $value );
+		if ( in_array( $value, [ '1', 'yes', 'true', 'oui' ], true ) ) {
+			return true;
+		}
+		if ( in_array( $value, [ '0', 'no', 'false', 'non' ], true ) ) {
+			return false;
+		}
+		$this->errors[] = [ 'param-boolean', $name, $value ];
+		return null;
+	}
+}

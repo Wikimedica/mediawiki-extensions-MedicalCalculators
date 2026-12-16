@@ -1,0 +1,262 @@
+@import 'mediawiki.skin.variables.less';
+
+// Rounding of the box and of its fields.
+@ext-medcalc-border-radius: 8px;
+
+.ext-medcalc {
+	box-sizing: border-box;
+
+	// Two classes, so that the fields keep four rounded corners on a wiki
+	// whose site styles restyle Codex inputs.
+	.cdx-text-input__input,
+	.cdx-select {
+		border-radius: @ext-medcalc-border-radius;
+	}
+
+	// Default box, used unless $wgMedicalCalculatorsBoxClass hands the look of
+	// the box over to a class of the wiki.
+	&--box {
+		max-width: 36em;
+		margin: @spacing-100 0;
+		padding: @spacing-100;
+		background-color: @background-color-neutral-subtle;
+		border: @border-subtle;
+		border-radius: @ext-medcalc-border-radius;
+	}
+
+	&-title {
+		margin-bottom: @spacing-75;
+		font-size: @font-size-large;
+		font-weight: @font-weight-bold;
+	}
+
+	&-references {
+		font-weight: @font-weight-normal;
+	}
+
+	&-description,
+	&-notes,
+	&-origin,
+	&-help {
+		color: @color-subtle;
+		font-size: @font-size-small;
+	}
+
+	&-notes {
+		margin-top: @spacing-75;
+		padding-top: @spacing-50;
+		border-top: @border-subtle;
+	}
+
+	// Gear button of the unit preferences, bottom right. It only works with
+	// the script, so it stays hidden until the calculator is ready.
+	&-footer {
+		display: none;
+		justify-content: flex-end;
+		margin-top: @spacing-50;
+	}
+
+	&--ready &-footer {
+		display: flex;
+	}
+
+	&-settings-icon {
+		.cdx-mixin-css-icon( @cdx-icon-settings, @color-subtle, @size-icon-small );
+	}
+
+	// An input whose condition does not hold, or a group left empty: the
+	// display rules below would otherwise show what the script has hidden.
+	[ hidden ] {
+		display: none;
+	}
+
+	&-field {
+		margin-bottom: @spacing-75;
+	}
+
+	// Inputs gathered under a heading: closer to one another than to the
+	// rest, with a rule on the side that shows where the group ends.
+	&-group {
+		margin-bottom: @spacing-100;
+		padding-left: @spacing-75;
+		border-left: @border-width-thick @border-style-base @border-color-subtle;
+
+		.ext-medcalc-field {
+			margin-bottom: @spacing-35;
+		}
+
+		.ext-medcalc-field:last-child {
+			margin-bottom: 0;
+		}
+	}
+
+	&-group-heading {
+		margin-bottom: @spacing-50;
+		font-weight: @font-weight-bold;
+	}
+
+	&-label {
+		display: block;
+		margin-bottom: @spacing-25;
+		font-weight: @font-weight-bold;
+	}
+
+	&-control {
+		display: flex;
+		align-items: center;
+		gap: @spacing-50;
+
+		.cdx-text-input {
+			flex: 0 1 10em;
+		}
+	}
+
+	// Codex selects are full-width by default; unit and system selectors are not.
+	.cdx-select {
+		width: auto;
+		min-width: 0;
+	}
+
+	&-points {
+		color: @color-subtle;
+		font-size: @font-size-small;
+		white-space: nowrap;
+	}
+
+	&-message {
+		font-size: @font-size-small;
+
+		&:empty {
+			display: none;
+		}
+
+		&--error {
+			color: @color-error;
+		}
+
+		&--warning {
+			color: @color-warning;
+		}
+	}
+
+	// The result is what the reader came for: a tinted panel sets it apart
+	// from the form.
+	&-outputs {
+		margin-top: @spacing-100;
+		padding: @spacing-75 @spacing-100;
+		background-color: @background-color-progressive-subtle;
+		border: @border-width-base @border-style-base @border-color-progressive;
+		border-radius: @ext-medcalc-border-radius;
+	}
+
+	&-output {
+		margin-bottom: @spacing-50;
+
+		&:last-child {
+			margin-bottom: 0;
+		}
+
+		&-label {
+			margin-right: @spacing-50;
+			font-weight: @font-weight-bold;
+		}
+
+		&-result {
+			display: inline-flex;
+			align-items: center;
+			gap: @spacing-25;
+		}
+
+		&-value {
+			font-size: @font-size-x-large;
+			font-weight: @font-weight-bold;
+		}
+	}
+
+	&-range {
+		margin-top: @spacing-25;
+		padding: @spacing-25 @spacing-50;
+		background-color: @background-color-base;
+		border-left: @border-width-thick @border-style-base @border-color-base;
+		border-radius: @border-radius-base;
+
+		&--good {
+			border-left-color: @border-color-success;
+			background-color: @background-color-success-subtle;
+		}
+
+		&--warning {
+			border-left-color: @border-color-warning;
+			background-color: @background-color-warning-subtle;
+		}
+
+		&--danger {
+			border-left-color: @border-color-error;
+			background-color: @background-color-error-subtle;
+		}
+	}
+
+	&-status {
+		margin-top: @spacing-50;
+		color: @color-error;
+		font-weight: @font-weight-bold;
+	}
+
+	// Shown until the script has taken over, and only when it never will.
+	&-nojs {
+		display: none;
+		color: @color-subtle;
+		font-size: @font-size-small;
+
+		.client-nojs & {
+			display: block;
+		}
+	}
+
+	&--disabled &-outputs {
+		display: none;
+	}
+
+	@media print {
+		&-system,
+		&-nojs {
+			display: none;
+		}
+	}
+}
+
+// Unit preferences dialog, built by init.js and shared by every calculator
+// of the page.
+.ext-medcalc-dialog {
+	box-sizing: border-box;
+	width: 24em;
+	max-width: ~'calc( 100vw - 2 * @{spacing-100} )';
+	padding: @spacing-150;
+	background-color: @background-color-base;
+	color: @color-base;
+	border: @border-base;
+	border-radius: @ext-medcalc-border-radius;
+	box-shadow: @box-shadow-large;
+
+	&::backdrop {
+		background-color: @background-color-backdrop-light;
+	}
+
+	&-title {
+		margin-bottom: @spacing-50;
+		font-size: @font-size-large;
+		font-weight: @font-weight-bold;
+	}
+
+	&-help {
+		margin: 0 0 @spacing-100;
+		color: @color-subtle;
+		font-size: @font-size-small;
+	}
+
+	&-actions {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: @spacing-100;
+	}
+}

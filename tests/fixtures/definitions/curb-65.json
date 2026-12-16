@@ -1,0 +1,197 @@
+{
+	"schema": 1,
+	"id": "curb-65",
+	"title": {
+		"fr": "Score CURB-65"
+	},
+	"description": {
+		"fr": "Sévérité d'une pneumonie acquise en communauté."
+	},
+	"inputs": [
+		{
+			"name": "confusion",
+			"type": "boolean",
+			"label": {
+				"fr": "Confusion"
+			},
+			"points": 1
+		},
+		{
+			"name": "urea",
+			"type": "number",
+			"label": {
+				"fr": "Urée"
+			},
+			"units": [
+				{
+					"code": "mmol/L",
+					"system": "si"
+				},
+				{
+					"code": "mg/dL",
+					"system": "us",
+					"factor": 0.357
+				}
+			],
+			"min": 0.5,
+			"max": 100,
+			"bands": [
+				{
+					"max": 7,
+					"points": 0
+				},
+				{
+					"points": 1
+				}
+			]
+		},
+		{
+			"name": "rr",
+			"type": "number",
+			"label": {
+				"fr": "Fréquence respiratoire"
+			},
+			"units": [
+				{
+					"code": "/min"
+				}
+			],
+			"min": 4,
+			"max": 80,
+			"bands": [
+				{
+					"below": 30,
+					"points": 0
+				},
+				{
+					"points": 1
+				}
+			]
+		},
+		{
+			"name": "low_bp",
+			"type": "boolean",
+			"label": {
+				"fr": "Tension systolique < 90 mmHg ou diastolique ≤ 60 mmHg"
+			},
+			"points": 1
+		},
+		{
+			"name": "age",
+			"type": "number",
+			"label": {
+				"fr": "Âge"
+			},
+			"units": [
+				{
+					"code": "ans"
+				}
+			],
+			"min": 18,
+			"max": 120,
+			"bands": [
+				{
+					"below": 65,
+					"points": 0
+				},
+				{
+					"points": 1
+				}
+			]
+		}
+	],
+	"outputs": [
+		{
+			"name": "score",
+			"label": {
+				"fr": "Score"
+			},
+			"decimals": 0,
+			"hidden": false,
+			"ranges": [
+				{
+					"max": 1,
+					"label": {
+						"fr": "Risque faible : traitement ambulatoire envisageable"
+					},
+					"level": "good"
+				},
+				{
+					"max": 2,
+					"label": {
+						"fr": "Risque modéré : hospitalisation à envisager"
+					},
+					"level": "warning"
+				},
+				{
+					"label": {
+						"fr": "Pneumonie sévère : hospitalisation ; soins intensifs à envisager si le score est de 4 ou 5"
+					},
+					"level": "danger"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"confusion": 0,
+				"urea": 5,
+				"rr": 20,
+				"low_bp": 0,
+				"age": 50
+			},
+			"expect": {
+				"score": 0
+			}
+		},
+		{
+			"inputs": {
+				"confusion": 1,
+				"urea": 8,
+				"rr": 30,
+				"low_bp": 1,
+				"age": 65
+			},
+			"expect": {
+				"score": 5
+			}
+		},
+		{
+			"inputs": {
+				"confusion": 0,
+				"urea": 7,
+				"rr": 29,
+				"low_bp": 0,
+				"age": 64
+			},
+			"expect": {
+				"score": 0
+			}
+		},
+		{
+			"inputs": {
+				"confusion": 0,
+				"urea": 7.1,
+				"rr": 30,
+				"low_bp": 0,
+				"age": 70
+			},
+			"expect": {
+				"score": 3
+			}
+		},
+		{
+			"inputs": {
+				"confusion": 1,
+				"urea": 4,
+				"rr": 18,
+				"low_bp": 0,
+				"age": 80
+			},
+			"expect": {
+				"score": 2
+			}
+		}
+	]
+}

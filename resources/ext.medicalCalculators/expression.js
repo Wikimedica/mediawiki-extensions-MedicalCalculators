@@ -1,0 +1,431 @@
+/**
+ * Parser and evaluator for the calculator expression language.
+ *
+ * This is a port of includes/Expression/ExpressionParser.php and
+ * ExpressionEvaluator.php: see those classes for the grammar and the
+ * semantics. Any change must be made on both sides;
+ * tests/fixtures/expressions.json exercises both implementations.
+ *
+ * No DOM or MediaWiki dependency: the file also runs under Node for the tests.
+ */
+'use strict';
+
+/** Function name => [ minimum argument count, maximum argument count or null ]. */
+const FUNCTIONS = {
+	sqrt: [ 1, 1 ],
+	ln: [ 1, 1 ],
+	log10: [ 1, 1 ],
+	exp: [ 1, 1 ],
+	abs: [ 1, 1 ],
+	floor: [ 1, 1 ],
+	ceil: [ 1, 1 ],
+	round: [ 1, 2 ],
+	min: [ 1, null ],
+	max: [ 1, null ],
+	if: [ 3, 3 ]
+};
+
+const KEYWORDS = [ 'and', 'or', 'not', 'true', 'false' ];
+
+const MAX_DECIMALS = 10;
+
+const NUMBER_PATTERN = /(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
+const NAME_PATTERN = /[A-Za-z_][A-Za-z0-9_]*/y;
+
+class ExpressionError extends Error {
+	/**
+	 * @param {string} code One of: syntax, unknown-function, argument-count,
+	 *   unknown-variable, missing-value, domain.
+	 * @param {string} message
+	 */
+	constructor( code, message ) {
+		super( message );
+		this.name = 'ExpressionError';
+		this.code = code;
+	}
+}
+
+function isFunction( name ) {
+	return Object.prototype.hasOwnProperty.call( FUNCTIONS, name );
+}
+
+/**
+ * @param {string} expression
+ * @return {Array[]} Tokens as [ type, value, offset ].
+ */
+function tokenize( expression ) {
+	const tokens = [];
+	const length = expression.length;
+	let offset = 0;
+
+	while ( offset < length ) {
+		const char = expression[ offset ];
+
+		if ( char === ' ' || char === '\t' || char === '\n' || char === '\r' ) {
+			offset++;
+			continue;
+		}
+
+		NUMBER_PATTERN.lastIndex = offset;
+		let match = NUMBER_PATTERN.exec( expression );
+		if ( match ) {
+			tokens.push( [ 'num', parseFloat( match[ 0 ] ), offset ] );
+			offset += match[ 0 ].length;
+			continue;
+		}
+
+		NAME_PATTERN.lastIndex = offset;
+		match = NAME_PATTERN.exec( expression );
+		if ( match ) {
+			tokens.push( [ 'name', match[ 0 ], offset ] );
+			offset += match[ 0 ].length;
+			continue;
+		}
+
+		const two = expression.slice( offset, offset + 2 );
+		if ( two === '==' || two === '!=' || two === '<=' || two === '>=' ) {
+			tokens.push( [ 'op', two, offset ] );
+			offset += 2;
+			continue;
+		}
+
+		if ( '+-*/^<>(),'.includes( char ) ) {
+			tokens.push( [ 'op', char, offset ] );
+			offset++;
+			continue;
+		}
+
+		throw new ExpressionError( 'syntax', 'unexpected character at position ' + ( offset + 1 ) );
+	}
+
+	tokens.push( [ 'end', 'end of expression', length ] );
+	return tokens;
+}
+
+/**
+ * @param {string} expression
+ * @return {Array} Syntax tree, see ExpressionParser.php.
+ * @throws {ExpressionError}
+ */
+function parse( expression ) {
+	const tokens = tokenize( expression );
+	let position = 0;
+
+	const peek = () => tokens[ position ];
+	const isOperator = ( operator ) => peek()[ 0 ] === 'op' && peek()[ 1 ] === operator;
+	const isKeyword = ( keyword ) => peek()[ 0 ] === 'name' && peek()[ 1 ] === keyword;
+	const syntaxError = ( detail ) => new ExpressionError(
+		'syntax',
+		detail + ' at position ' + ( peek()[ 2 ] + 1 )
+	);
+
+	function parseOr() {
+		let node = parseAnd();
+		while ( isKeyword( 'or' ) ) {
+			position++;
+			node = [ 'bin', 'or', node, parseAnd() ];
+		}
+		return node;
+	}
+
+	function parseAnd() {
+		let node = parseNot();
+		while ( isKeyword( 'and' ) ) {
+			position++;
+			node = [ 'bin', 'and', node, parseNot() ];
+		}
+		return node;
+	}
+
+	function parseNot() {
+		if ( isKeyword( 'not' ) ) {
+			position++;
+			return [ 'not', parseNot() ];
+		}
+		return parseComparison();
+	}
+
+	function parseComparison() {
+		const node = parseAdditive();
+		for ( const operator of [ '==', '!=', '<=', '>=', '<', '>' ] ) {
+			if ( isOperator( operator ) ) {
+				position++;
+				// Comparisons do not chain: "a < b < c" is a syntax error.
+				return [ 'bin', operator, node, parseAdditive() ];
+			}
+		}
+		return node;
+	}
+
+	function parseAdditive() {
+		let node = parseTerm();
+		while ( isOperator( '+' ) || isOperator( '-' ) ) {
+			const operator = peek()[ 1 ];
+			position++;
+			node = [ 'bin', operator, node, parseTerm() ];
+		}
+		return node;
+	}
+
+	function parseTerm() {
+		let node = parseUnary();
+		while ( isOperator( '*' ) || isOperator( '/' ) ) {
+			const operator = peek()[ 1 ];
+			position++;
+			node = [ 'bin', operator, node, parseUnary() ];
+		}
+		return node;
+	}
+
+	function parseUnary() {
+		if ( isOperator( '-' ) ) {
+			position++;
+			return [ 'neg', parseUnary() ];
+		}
+		if ( isOperator( '+' ) ) {
+			position++;
+			return parseUnary();
+		}
+		return parsePower();
+	}
+
+	function parsePower() {
+		let node = parsePrimary();
+		if ( isOperator( '^' ) ) {
+			position++;
+			// Right-associative, and binds tighter than a leading minus.
+			node = [ 'bin', '^', node, parseUnary() ];
+		}
+		return node;
+	}
+
+	function parsePrimary() {
+		const token = peek();
+
+		if ( token[ 0 ] === 'num' ) {
+			position++;
+			return [ 'num', token[ 1 ] ];
+		}
+
+		if ( token[ 0 ] === 'name' ) {
+			const name = token[ 1 ];
+
+			if ( name === 'true' || name === 'false' ) {
+				position++;
+				return [ 'num', name === 'true' ? 1 : 0 ];
+			}
+			if ( KEYWORDS.includes( name ) ) {
+				throw syntaxError( 'unexpected "' + name + '"' );
+			}
+
+			position++;
+			if ( !isOperator( '(' ) ) {
+				if ( isFunction( name ) ) {
+					throw syntaxError( 'expected "(" after function "' + name + '"' );
+				}
+				return [ 'var', name ];
+			}
+
+			if ( !isFunction( name ) ) {
+				throw new ExpressionError( 'unknown-function', 'unknown function "' + name + '"' );
+			}
+			position++;
+
+			const args = [];
+			if ( !isOperator( ')' ) ) {
+				args.push( parseOr() );
+				while ( isOperator( ',' ) ) {
+					position++;
+					args.push( parseOr() );
+				}
+			}
+			if ( !isOperator( ')' ) ) {
+				throw syntaxError( 'expected ")"' );
+			}
+			position++;
+
+			const [ minimum, maximum ] = FUNCTIONS[ name ];
+			if ( args.length < minimum || ( maximum !== null && args.length > maximum ) ) {
+				throw new ExpressionError(
+					'argument-count',
+					'wrong number of arguments for function "' + name + '"'
+				);
+			}
+			return [ 'call', name, args ];
+		}
+
+		if ( isOperator( '(' ) ) {
+			position++;
+			const node = parseOr();
+			if ( !isOperator( ')' ) ) {
+				throw syntaxError( 'expected ")"' );
+			}
+			position++;
+			return node;
+		}
+
+		throw syntaxError( 'unexpected "' + token[ 1 ] + '"' );
+	}
+
+	const tree = parseOr();
+	if ( peek()[ 0 ] !== 'end' ) {
+		throw syntaxError( 'unexpected "' + peek()[ 1 ] + '"' );
+	}
+	return tree;
+}
+
+/**
+ * Round half away from zero; same arithmetic as ExpressionEvaluator::round().
+ *
+ * @param {number} value
+ * @param {number} [decimals=0]
+ * @return {number}
+ */
+function round( value, decimals = 0 ) {
+	const factor = Math.pow( 10, decimals );
+	const rounded = Math.floor( Math.abs( value ) * factor + 0.5 ) / factor;
+	if ( rounded === 0 ) {
+		// Avoid a negative zero.
+		return 0;
+	}
+	return value < 0 ? -rounded : rounded;
+}
+
+function finite( value ) {
+	if ( !Number.isFinite( value ) ) {
+		throw new ExpressionError( 'domain', 'result is not a finite number' );
+	}
+	return value;
+}
+
+/**
+ * @param {Array} node Syntax tree.
+ * @param {Object} variables Name => number, or null for a variable that
+ *   exists but has no value yet.
+ * @return {number}
+ * @throws {ExpressionError}
+ */
+function evaluate( node, variables ) {
+	switch ( node[ 0 ] ) {
+		case 'num':
+			return node[ 1 ];
+
+		case 'var': {
+			const name = node[ 1 ];
+			if ( !Object.prototype.hasOwnProperty.call( variables, name ) ) {
+				throw new ExpressionError( 'unknown-variable', 'unknown variable "' + name + '"' );
+			}
+			if ( variables[ name ] === null || variables[ name ] === undefined ) {
+				throw new ExpressionError( 'missing-value', 'variable "' + name + '" has no value' );
+			}
+			return Number( variables[ name ] );
+		}
+
+		case 'neg':
+			return -evaluate( node[ 1 ], variables );
+
+		case 'not':
+			return evaluate( node[ 1 ], variables ) !== 0 ? 0 : 1;
+
+		case 'bin':
+			return evaluateBinary( node[ 1 ], node[ 2 ], node[ 3 ], variables );
+
+		case 'call':
+			return evaluateCall( node[ 1 ], node[ 2 ], variables );
+	}
+
+	throw new ExpressionError( 'syntax', 'invalid syntax tree' );
+}
+
+function evaluateBinary( operator, left, right, variables ) {
+	if ( operator === 'and' ) {
+		return evaluate( left, variables ) !== 0 && evaluate( right, variables ) !== 0 ? 1 : 0;
+	}
+	if ( operator === 'or' ) {
+		return evaluate( left, variables ) !== 0 || evaluate( right, variables ) !== 0 ? 1 : 0;
+	}
+
+	const a = evaluate( left, variables );
+	const b = evaluate( right, variables );
+
+	switch ( operator ) {
+		case '+':
+			return finite( a + b );
+		case '-':
+			return finite( a - b );
+		case '*':
+			return finite( a * b );
+		case '/':
+			if ( b === 0 ) {
+				throw new ExpressionError( 'domain', 'division by zero' );
+			}
+			return finite( a / b );
+		case '^':
+			if ( a === 0 && b < 0 ) {
+				throw new ExpressionError( 'domain', 'division by zero' );
+			}
+			return finite( Math.pow( a, b ) );
+		case '==':
+			return a === b ? 1 : 0;
+		case '!=':
+			return a !== b ? 1 : 0;
+		case '<':
+			return a < b ? 1 : 0;
+		case '<=':
+			return a <= b ? 1 : 0;
+		case '>':
+			return a > b ? 1 : 0;
+		case '>=':
+			return a >= b ? 1 : 0;
+	}
+
+	throw new ExpressionError( 'syntax', 'invalid syntax tree' );
+}
+
+function evaluateCall( name, args, variables ) {
+	if ( name === 'if' ) {
+		return evaluate( args[ 0 ], variables ) !== 0 ?
+			evaluate( args[ 1 ], variables ) :
+			evaluate( args[ 2 ], variables );
+	}
+
+	const values = args.map( ( argument ) => evaluate( argument, variables ) );
+	const x = values[ 0 ];
+
+	switch ( name ) {
+		case 'sqrt':
+			if ( x < 0 ) {
+				throw new ExpressionError( 'domain', 'square root of a negative number' );
+			}
+			return Math.sqrt( x );
+		case 'ln':
+		case 'log10':
+			if ( x <= 0 ) {
+				throw new ExpressionError( 'domain', 'logarithm of a non-positive number' );
+			}
+			return name === 'ln' ? Math.log( x ) : Math.log10( x );
+		case 'exp':
+			return finite( Math.exp( x ) );
+		case 'abs':
+			return Math.abs( x );
+		case 'floor':
+			return Math.floor( x );
+		case 'ceil':
+			return Math.ceil( x );
+		case 'round': {
+			const decimals = values.length > 1 ? values[ 1 ] : 0;
+			if ( decimals < 0 || decimals > MAX_DECIMALS || Math.floor( decimals ) !== decimals ) {
+				throw new ExpressionError( 'domain', 'invalid number of decimals' );
+			}
+			return round( x, decimals );
+		}
+		case 'min':
+			return Math.min( ...values );
+		case 'max':
+			return Math.max( ...values );
+	}
+
+	throw new ExpressionError( 'unknown-function', 'unknown function "' + name + '"' );
+}
+
+module.exports = { ExpressionError, parse, evaluate, round };
