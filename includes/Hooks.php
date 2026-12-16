@@ -79,6 +79,15 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 	 * transclude part of a page (labeled sections, sections by heading)
 	 * expand what they fetch as if it belonged to the page, so the page's
 	 * own wikitext has the last word: it must declare the identifier.
+	 *
+	 * Known limit: the identifier is looked for as written ("id = x" or
+	 * "id": "x"). One that a parser function produces, or that a comment
+	 * cuts in two, is not found, and the calculator is then taken for a
+	 * transclusion: it is displayed, but neither indexed, nor checked for
+	 * uniqueness, nor able to block the save. This is accepted, since an
+	 * invalid calculator only ever displays its errors and the API serves
+	 * indexed calculators only; treating everything as local instead would
+	 * report the calculators a page transcludes by section as duplicates.
 	 */
 	private function isDefinedInPage( Parser $parser, ?Title $origin, string $id ): bool {
 		$page = $parser->getPage();
