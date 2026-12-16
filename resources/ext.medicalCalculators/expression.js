@@ -22,8 +22,19 @@ const FUNCTIONS = {
 	round: [ 1, 2 ],
 	min: [ 1, null ],
 	max: [ 1, null ],
-	if: [ 3, 3 ]
+	if: [ 3, 3 ],
+	sum: [ 1, 1 ],
+	mean: [ 1, 1 ],
+	count: [ 1, 1 ],
+	smallest: [ 1, 1 ],
+	largest: [ 1, 1 ]
 };
+
+/**
+ * Functions computed over the rows of a repeated group of inputs: their
+ * argument is evaluated once per row.
+ */
+const AGGREGATES = [ 'sum', 'mean', 'count', 'smallest', 'largest' ];
 
 const KEYWORDS = [ 'and', 'or', 'not', 'true', 'false' ];
 
@@ -318,6 +329,12 @@ function evaluate( node, variables ) {
 			if ( variables[ name ] === null || variables[ name ] === undefined ) {
 				throw new ExpressionError( 'missing-value', 'variable "' + name + '" has no value' );
 			}
+			if ( Array.isArray( variables[ name ] ) ) {
+				throw new ExpressionError(
+					'syntax',
+					'repeated variable "' + name + '" used outside of sum(), mean(), count(), smallest() or largest()'
+				);
+			}
 			return Number( variables[ name ] );
 		}
 
@@ -382,11 +399,90 @@ function evaluateBinary( operator, left, right, variables ) {
 	throw new ExpressionError( 'syntax', 'invalid syntax tree' );
 }
 
+/**
+ * Names of the variables a syntax tree refers to.
+ *
+ * @param {Array} node
+ * @param {Set} [names]
+ * @return {string[]} Unique names, in order of first appearance.
+ */
+function getVariables( node, names = new Set() ) {
+	switch ( node[ 0 ] ) {
+		case 'var':
+			names.add( node[ 1 ] );
+			break;
+		case 'neg':
+		case 'not':
+			getVariables( node[ 1 ], names );
+			break;
+		case 'bin':
+			getVariables( node[ 2 ], names );
+			getVariables( node[ 3 ], names );
+			break;
+		case 'call':
+			node[ 2 ].forEach( ( argument ) => getVariables( argument, names ) );
+			break;
+	}
+	return Array.from( names );
+}
+
+/**
+ * Evaluate an expression once per row of a repeated group and combine the
+ * results.
+ *
+ * @param {string} name
+ * @param {Array} argument
+ * @param {Object} variables
+ * @return {number}
+ */
+function evaluateAggregate( name, argument, variables ) {
+	const repeated = getVariables( argument ).filter(
+		( variable ) => Object.prototype.hasOwnProperty.call( variables, variable ) &&
+			Array.isArray( variables[ variable ] )
+	);
+	if ( !repeated.length ) {
+		throw new ExpressionError( 'syntax', name + '() needs a repeated variable' );
+	}
+
+	const rows = variables[ repeated[ 0 ] ].length;
+	if ( rows === 0 ) {
+		throw new ExpressionError( 'missing-value', 'no row has a value' );
+	}
+
+	const values = [];
+	for ( let row = 0; row < rows; row++ ) {
+		const rowVariables = Object.assign( {}, variables );
+		repeated.forEach( ( variable ) => {
+			const value = variables[ variable ][ row ];
+			rowVariables[ variable ] = value === undefined ? null : value;
+		} );
+		values.push( evaluate( argument, rowVariables ) );
+	}
+
+	const total = values.reduce( ( a, b ) => a + b, 0 );
+	switch ( name ) {
+		case 'sum':
+			return finite( total );
+		case 'mean':
+			return finite( total / rows );
+		case 'count':
+			return values.filter( ( value ) => value !== 0 ).length;
+		case 'smallest':
+			return Math.min( ...values );
+		default:
+			return Math.max( ...values );
+	}
+}
+
 function evaluateCall( name, args, variables ) {
 	if ( name === 'if' ) {
 		return evaluate( args[ 0 ], variables ) !== 0 ?
 			evaluate( args[ 1 ], variables ) :
 			evaluate( args[ 2 ], variables );
+	}
+
+	if ( AGGREGATES.includes( name ) ) {
+		return evaluateAggregate( name, args[ 0 ], variables );
 	}
 
 	const values = args.map( ( argument ) => evaluate( argument, variables ) );
@@ -428,4 +524,4 @@ function evaluateCall( name, args, variables ) {
 	throw new ExpressionError( 'unknown-function', 'unknown function "' + name + '"' );
 }
 
-module.exports = { ExpressionError, parse, evaluate, round };
+module.exports = { ExpressionError, AGGREGATES, parse, evaluate, getVariables, round };

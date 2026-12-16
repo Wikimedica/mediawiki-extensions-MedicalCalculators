@@ -37,6 +37,7 @@
 	"medicalcalculators-error-missing": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)\n* $2 - name of the property, or the offending value",
 	"medicalcalculators-error-invalid": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)\n* $2 - name of the property, or the offending value",
 	"medicalcalculators-error-empty-list": "Error in a calculator definition.\n* $1 - name of the list (inputs, outputs, tests)",
+	"medicalcalculators-error-too-many": "Error in a calculator definition.\n* $1 - name of the list (inputs, outputs, tests)\n* $2 - largest number of items allowed",
 	"medicalcalculators-error-id": "Error in a calculator definition.\n* $1 - the identifier",
 	"medicalcalculators-error-duplicate-id": "Error in a calculator definition.\n* $1 - the identifier",
 	"medicalcalculators-error-id-taken": "Error in a calculator definition.\n* $1 - the identifier\n* $2 - title of the other page that defines a calculator with this identifier",
@@ -47,6 +48,7 @@
 	"medicalcalculators-error-min-max": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-unit-canonical": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-expression": "Error in a calculator definition.\n* $1 - place in the definition\n* $2 - the expression\n* $3 - detail of the syntax error (in English)",
+	"medicalcalculators-error-expression-too-long": "Error in a calculator definition.\n* $1 - place in the definition\n* $2 - largest number of characters allowed",
 	"medicalcalculators-error-unknown-variable": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)\n* $2 - name of the property, or the offending value",
 	"medicalcalculators-error-no-points": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-no-visible-output": "Error in a calculator definition.",
@@ -65,5 +67,11 @@
 	"apierror-medicalcalculators-unknown": "{{doc-apierror}}\n* $1 - the identifier asked for",
 	"apierror-medicalcalculators-notapproved": "{{doc-apierror}}\n* $1 - title of the page",
 	"apierror-medicalcalculators-approvedmissing": "{{doc-apierror}}\n* $1 - title of the page",
-	"apierror-medicalcalculators-notinrevision": "{{doc-apierror}}\n* $1 - the identifier asked for"
+	"apierror-medicalcalculators-notinrevision": "{{doc-apierror}}\n* $1 - the identifier asked for",
+	"medicalcalculators-error-repeat-unsupported": "Error in a calculator definition.\n* $1 - where (e.g. input2)\n* $2 - name of the property a repeated input cannot have",
+	"medicalcalculators-error-repeat-split": "Error in a calculator definition.\n* $1 - where\n* $2 - name of the repeated group",
+	"medicalcalculators-error-repeat-outside": "Error in a calculator definition. Do not translate the function names.\n* $1 - where\n* $2 - name of the variable",
+	"medicalcalculators-error-aggregate": "Error in a calculator definition.\n* $1 - where\n* $2 - name of the function",
+	"medicalcalculators-repeat-add": "Label of the button adding a row to a repeated group of inputs.",
+	"medicalcalculators-repeat-remove": "Accessible name and tooltip of the button (a cross) removing a row of a repeated group of inputs."
 }

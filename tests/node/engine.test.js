@@ -111,3 +111,24 @@ test( 'a text output is the first range whose condition is true', () => {
 	assert.equal( advice( {} ).range, null );
 	assert.equal( advice( {} ).value, null );
 } );
+
+test( 'rows of a repeated group that are left empty are ignored', () => {
+	const calculator = new Calculator( load( 'bp-average' ) );
+	const compute = ( sbp, dbp ) => calculator.compute( { sbp: sbp, dbp: dbp } );
+
+	let results = compute( [ 120, null, 140 ], [ 80, null, 90 ] );
+	assert.equal( results.n.value, 2 );
+	assert.equal( results.sbp_mean.value, 130 );
+
+	// A row half filled in holds everything back rather than being skipped.
+	results = compute( [ 120, 140 ], [ 80, null ] );
+	assert.equal( results.sbp_mean.value, 130 );
+	assert.equal( results.dbp_mean.value, null );
+	assert.equal( results.dbp_mean.error, 'missing-value' );
+
+	// Nothing entered yet.
+	results = compute( [ null ], [ null ] );
+	assert.equal( results.n.value, null );
+	assert.equal( results.n.error, 'missing-value' );
+} );
+

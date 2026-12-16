@@ -49,7 +49,18 @@ class ExpressionParser {
 		'min' => [ 1, null ],
 		'max' => [ 1, null ],
 		'if' => [ 3, 3 ],
+		'sum' => [ 1, 1 ],
+		'mean' => [ 1, 1 ],
+		'count' => [ 1, 1 ],
+		'smallest' => [ 1, 1 ],
+		'largest' => [ 1, 1 ],
 	];
+
+	/**
+	 * Functions computed over the rows of a repeated group of inputs: their
+	 * argument is evaluated once per row.
+	 */
+	public const AGGREGATES = [ 'sum', 'mean', 'count', 'smallest', 'largest' ];
 
 	/** Words that cannot be used as variable names. */
 	public const KEYWORDS = [ 'and', 'or', 'not', 'true', 'false' ];

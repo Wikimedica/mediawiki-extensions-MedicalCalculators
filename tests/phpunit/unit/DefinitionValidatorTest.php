@@ -279,4 +279,83 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$broken['tests'][0]['expect']['advice'] = 4;
 		$this->assertContains( [ 'test-failed', '1', 'advice', '4', '3' ], $this->validate( $broken )[1] );
 	}
+
+	public function testRepeatedInputs() {
+		$definition = self::load( 'bp-average' );
+		[ $normalised, $errors ] = $this->validate( $definition );
+		$this->assertSame( [], $errors );
+		$this->assertSame( 'readings', $normalised['inputs'][0]['repeat'] );
+		$this->assertSame( [ 150.0, 140.0, 136.0 ], $normalised['tests'][1]['inputs']['sbp'] );
+
+		// A repeated input only has a value inside an aggregate.
+		$broken = $definition;
+		$broken['outputs'][1]['formula'] = 'sbp + 1';
+		$this->assertContains( [ 'repeat-outside', 'output2', 'sbp' ], $this->validate( $broken )[1] );
+
+		// An aggregate takes the rows of a repeated group, and is not nested.
+		$broken = $definition;
+		$broken['outputs'][1]['formula'] = 'mean(n)';
+		$this->assertContains( [ 'aggregate', 'output2', 'mean' ], $this->validate( $broken )[1] );
+		$broken['outputs'][1]['formula'] = 'sum(mean(sbp))';
+		$this->assertContains( [ 'aggregate', 'output2', 'mean' ], $this->validate( $broken )[1] );
+
+		// The inputs of a group follow one another.
+		$broken = $definition;
+		array_splice( $broken['inputs'], 1, 0, [ [ 'name' => 'age', 'label' => [ 'fr' => 'Âge' ] ] ] );
+		$this->assertContains( [ 'repeat-split', 'input3', 'readings' ], $this->validate( $broken )[1] );
+
+		$broken = $definition;
+		$broken['inputs'][1]['showIf'] = 'sbp > 0';
+		$this->assertContains( [ 'repeat-unsupported', 'input2', 'showIf' ], $this->validate( $broken )[1] );
+
+		// In a test a repeated input takes one value per row.
+		$broken = $definition;
+		$broken['tests'][0]['inputs']['sbp'] = 120;
+		$this->assertContains( [ 'test-value', '1', 'sbp' ], $this->validate( $broken )[1] );
+		$broken['tests'][0]['inputs']['sbp'] = [ 120, 900 ];
+		$this->assertContains( [ 'test-value', '1', 'sbp' ], $this->validate( $broken )[1] );
+
+		// Repeated inputs are not added up by an output without a formula.
+		$broken = $definition;
+		$broken['inputs'][0]['type'] = 'boolean';
+		unset( $broken['inputs'][0]['units'], $broken['inputs'][0]['min'], $broken['inputs'][0]['max'] );
+		unset( $broken['outputs'][1]['formula'] );
+		$this->assertContains( [ 'no-points', 'output2' ], $this->validate( $broken )[1] );
+	}
+
+	public function testRowsLeftEmptyAreIgnored() {
+		[ $normalised ] = $this->validate( self::load( 'bp-average' ) );
+		$calculator = new Calculator( $normalised );
+		$compute = static fn ( array $sbp, array $dbp ) => $calculator->compute( [ 'sbp' => $sbp, 'dbp' => $dbp ] );
+
+		$results = $compute( [ 120.0, null, 140.0 ], [ 80.0, null, 90.0 ] );
+		$this->assertSame( 2.0, $results['n']['value'] );
+		$this->assertSame( 130.0, $results['sbp_mean']['value'] );
+
+		// A row half filled in holds everything back rather than being skipped.
+		$results = $compute( [ 120.0, 140.0 ], [ 80.0, null ] );
+		$this->assertSame( 130.0, $results['sbp_mean']['value'] );
+		$this->assertNull( $results['dbp_mean']['value'] );
+		$this->assertSame( 'missing-value', $results['dbp_mean']['error'] );
+
+		// Nothing entered yet.
+		$results = $compute( [ null ], [ null ] );
+		$this->assertNull( $results['n']['value'] );
+		$this->assertSame( 'missing-value', $results['n']['error'] );
+	}
+
+	public function testSizeLimits() {
+		$definition = self::load( 'qtc-bazett' );
+
+		$broken = $definition;
+		$broken['tests'] = array_fill( 0, DefinitionValidator::MAX_ITEMS['tests'] + 1, $definition['tests'][0] );
+		$this->assertContains( [ 'too-many', 'tests', '200' ], $this->validate( $broken )[1] );
+
+		$broken = $definition;
+		$broken['outputs'][0]['formula'] = 'qt' . str_repeat( ' + 1', 250 );
+		$this->assertContains( [ 'expression-too-long', 'output1', '1000' ], $this->validate( $broken )[1] );
+
+		$broken['outputs'][0]['formula'] = 'qt' . str_repeat( ' + 1', 200 );
+		$this->assertNotContains( 'expression-too-long', $this->errorCodes( $broken ) );
+	}
 }

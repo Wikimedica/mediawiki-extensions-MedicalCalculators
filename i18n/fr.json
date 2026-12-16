@@ -37,6 +37,7 @@
 	"medicalcalculators-error-missing": "$1 : « $2 » est requis.",
 	"medicalcalculators-error-invalid": "$1 : la valeur de « $2 » est invalide.",
 	"medicalcalculators-error-empty-list": "Il faut au moins un élément dans « $1 ».",
+	"medicalcalculators-error-too-many": "« $1 » compte trop d'éléments : le maximum est $2.",
 	"medicalcalculators-error-id": "L'identifiant « $1 » est invalide : utilisez des lettres minuscules sans accent, des chiffres et des traits d'union (50 caractères au plus).",
 	"medicalcalculators-error-duplicate-id": "L'identifiant « $1 » est défini plus d'une fois dans cette page.",
 	"medicalcalculators-error-id-taken": "L'identifiant « $1 » est déjà celui d'un calculateur défini dans la page « $2 ». Un identifiant désigne un seul calculateur sur tout le wiki ; pour afficher ce calculateur ici, utilisez une inclusion.",
@@ -47,6 +48,7 @@
 	"medicalcalculators-error-min-max": "$1 : les bornes minimales doivent être inférieures aux bornes maximales.",
 	"medicalcalculators-error-unit-canonical": "$1 : la première unité est celle que les formules reçoivent; elle ne peut avoir ni facteur ni décalage.",
 	"medicalcalculators-error-expression": "$1 : l'expression « $2 » est invalide ($3).",
+	"medicalcalculators-error-expression-too-long": "$1 : l'expression est trop longue (maximum : $2 caractères).",
 	"medicalcalculators-error-unknown-variable": "$1 : « $2 » n'est ni une entrée ni une sortie définie plus haut.",
 	"medicalcalculators-error-no-points": "$1 : une sortie sans formule additionne les points des entrées à cocher ou à choix, mais le calculateur n'en a aucune.",
 	"medicalcalculators-error-no-visible-output": "Toutes les sorties sont masquées : au moins une doit être affichée.",
@@ -65,5 +67,11 @@
 	"apierror-medicalcalculators-unknown": "Aucun calculateur médical n'a l'identifiant « $1 ».",
 	"apierror-medicalcalculators-notapproved": "La page « $1 » n'a pas de révision approuvée.",
 	"apierror-medicalcalculators-approvedmissing": "La révision approuvée de la page « $1 » est introuvable.",
-	"apierror-medicalcalculators-notinrevision": "Le calculateur « $1 » n'est pas défini dans la révision approuvée de sa page."
+	"apierror-medicalcalculators-notinrevision": "Le calculateur « $1 » n'est pas défini dans la révision approuvée de sa page.",
+	"medicalcalculators-error-repeat-unsupported": "$1 : une entrée répétée ne peut pas avoir « $2 ».",
+	"medicalcalculators-error-repeat-split": "$1 : les entrées du groupe répété « $2 » doivent se suivre.",
+	"medicalcalculators-error-repeat-outside": "$1 : « $2 » est une entrée répétée ; elle s'utilise seulement dans sum(), mean(), count(), smallest() ou largest().",
+	"medicalcalculators-error-aggregate": "$1 : $2() doit porter sur les entrées d'un seul groupe répété et ne peut pas contenir une autre fonction de ce type.",
+	"medicalcalculators-repeat-add": "Ajouter une ligne",
+	"medicalcalculators-repeat-remove": "Retirer"
 }

@@ -1,6 +1,6 @@
 {
 	"name": "MedicalCalculators",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"author": [
 		"[https://wikimedi.ca/wiki/Utilisateur:Antoine_Mercier-Linteau Antoine Mercier-Linteau]"
 	],
@@ -90,7 +90,9 @@
 				"medicalcalculators-settings-help",
 				"medicalcalculators-settings-close",
 				"medicalcalculators-system-si",
-				"medicalcalculators-system-us"
+				"medicalcalculators-system-us",
+				"medicalcalculators-repeat-add",
+				"medicalcalculators-repeat-remove"
 			],
 			"dependencies": [
 				"mediawiki.cookie"

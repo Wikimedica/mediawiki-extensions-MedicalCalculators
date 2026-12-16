@@ -1,0 +1,120 @@
+{
+	"schema": 1,
+	"id": "bp-average",
+	"title": {
+		"fr": "Moyenne de mesures de pression artérielle"
+	},
+	"description": {
+		"fr": "Moyenne de plusieurs mesures ; ajouter une ligne par mesure."
+	},
+	"inputs": [
+		{
+			"name": "sbp",
+			"type": "number",
+			"repeat": "readings",
+			"heading": {
+				"fr": "Mesures"
+			},
+			"label": {
+				"fr": "Systolique"
+			},
+			"units": [
+				{
+					"code": "mmHg"
+				}
+			],
+			"min": 40,
+			"max": 300
+		},
+		{
+			"name": "dbp",
+			"type": "number",
+			"repeat": "readings",
+			"label": {
+				"fr": "Diastolique"
+			},
+			"units": [
+				{
+					"code": "mmHg"
+				}
+			],
+			"min": 20,
+			"max": 200
+		}
+	],
+	"outputs": [
+		{
+			"name": "n",
+			"label": {
+				"fr": "Nombre de mesures"
+			},
+			"formula": "count(sbp > 0)",
+			"decimals": 0,
+			"hidden": false
+		},
+		{
+			"name": "sbp_mean",
+			"label": {
+				"fr": "Systolique moyenne"
+			},
+			"formula": "mean(sbp)",
+			"decimals": 0,
+			"hidden": false,
+			"units": [
+				{
+					"code": "mmHg"
+				}
+			]
+		},
+		{
+			"name": "dbp_mean",
+			"label": {
+				"fr": "Diastolique moyenne"
+			},
+			"formula": "mean(dbp)",
+			"decimals": 0,
+			"hidden": false,
+			"units": [
+				{
+					"code": "mmHg"
+				}
+			]
+		}
+	],
+	"tests": [
+		{
+			"inputs": {
+				"sbp": [
+					120
+				],
+				"dbp": [
+					80
+				]
+			},
+			"expect": {
+				"n": 1,
+				"sbp_mean": 120,
+				"dbp_mean": 80
+			}
+		},
+		{
+			"inputs": {
+				"sbp": [
+					150,
+					140,
+					136
+				],
+				"dbp": [
+					95,
+					90,
+					88
+				]
+			},
+			"expect": {
+				"n": 3,
+				"sbp_mean": 142,
+				"dbp_mean": 91
+			}
+		}
+	]
+}

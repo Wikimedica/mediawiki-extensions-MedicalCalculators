@@ -15,6 +15,8 @@ const UNIT_SYSTEMS = [ 'si', 'us' ];
 const SYSTEM_COOKIE = 'medcalc-units';
 const SYSTEM_COOKIE_DAYS = 365;
 const NO_VALUE = '—';
+/** Most rows a reader can add to a repeated group of inputs. */
+const MAX_ROWS = 30;
 const NUMBER_PATTERN = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/;
 
 /** Every calculator set up in the page, to apply a unit system change to all of them. */
@@ -180,8 +182,15 @@ class CalculatorWidget {
 				field: field,
 				message: field.querySelector( '.ext-medcalc-message' ),
 				unitSelect: field.querySelector( '.ext-medcalc-unit-select' ),
-				bandPoints: field.querySelector( '.ext-medcalc-band-points' )
+				bandPoints: field.querySelector( '.ext-medcalc-band-points' ),
+				// The rows of the group, for an input the reader can repeat.
+				repeat: input.repeat !== undefined ? field.closest( '.ext-medcalc-repeat' ) : null
 			};
+		} );
+		// A pristine row of each repeated group, to copy when the reader adds one.
+		this.rowCount = 0;
+		root.querySelectorAll( '.ext-medcalc-repeat' ).forEach( ( repeat ) => {
+			repeat.rowTemplate = repeat.querySelector( '.ext-medcalc-repeat-row' ).cloneNode( true );
 		} );
 		this.outputs = this.definition.outputs.filter( ( output ) => !output.hidden ).map( ( output ) => {
 			const element = root.querySelector( '.ext-medcalc-output[data-output="' + output.name + '"]' );
@@ -197,6 +206,14 @@ class CalculatorWidget {
 
 		root.addEventListener( 'input', () => this.update() );
 		root.addEventListener( 'change', () => this.update() );
+		root.addEventListener( 'click', ( event ) => {
+			const button = event.target.closest( '.ext-medcalc-repeat-add, .ext-medcalc-repeat-remove' );
+			if ( button && button.classList.contains( 'ext-medcalc-repeat-add' ) ) {
+				this.addRow( button.closest( '.ext-medcalc-repeat' ) ).querySelector( 'input, select' ).focus();
+			} else if ( button ) {
+				this.removeRow( button.closest( '.ext-medcalc-repeat-row' ) );
+			}
+		} );
 
 		const settings = root.querySelector( '.ext-medcalc-settings' );
 		if ( settings ) {
@@ -205,6 +222,64 @@ class CalculatorWidget {
 
 		root.classList.add( 'ext-medcalc--ready' );
 		instances.push( this );
+		this.update();
+	}
+
+	/**
+	 * The rows of a repeated input, each as the item readInput() expects.
+	 *
+	 * @param {Object} item
+	 * @return {Object[]}
+	 */
+	getRows( item ) {
+		const selector = '.ext-medcalc-field[data-input="' + item.definition.name + '"]';
+		return Array.from( item.repeat.querySelectorAll( selector ) ).map( ( field ) => ( {
+			definition: item.definition,
+			field: field,
+			message: field.querySelector( '.ext-medcalc-message' ),
+			unitSelect: field.querySelector( '.ext-medcalc-unit-select' )
+		} ) );
+	}
+
+	/**
+	 * @param {HTMLElement} repeat Repeated group.
+	 * @return {HTMLElement} The new, empty row.
+	 */
+	addRow( repeat ) {
+		const rows = repeat.querySelector( '.ext-medcalc-repeat-rows' );
+		const row = repeat.rowTemplate.cloneNode( true );
+		// Keep ids unique, and labels attached to their own control.
+		const suffix = '-row' + ( ++this.rowCount );
+		row.querySelectorAll( '[id]' ).forEach( ( node ) => {
+			node.id += suffix;
+		} );
+		row.querySelectorAll( 'label[for]' ).forEach( ( label ) => {
+			label.htmlFor += suffix;
+		} );
+		// A new row starts in the units the reader is using in the last one.
+		const last = rows.lastElementChild;
+		if ( last ) {
+			const selects = last.querySelectorAll( '.ext-medcalc-unit-select' );
+			row.querySelectorAll( '.ext-medcalc-unit-select' ).forEach( ( select, index ) => {
+				select.selectedIndex = selects[ index ].selectedIndex;
+			} );
+		}
+		rows.appendChild( row );
+		repeat.querySelector( '.ext-medcalc-repeat-add' ).disabled = rows.children.length >= MAX_ROWS;
+		return row;
+	}
+
+	/**
+	 * @param {HTMLElement} row
+	 */
+	removeRow( row ) {
+		const repeat = row.closest( '.ext-medcalc-repeat' );
+		row.remove();
+		// There is always a row to fill in.
+		if ( !repeat.querySelector( '.ext-medcalc-repeat-row' ) ) {
+			this.addRow( repeat );
+		}
+		repeat.querySelector( '.ext-medcalc-repeat-add' ).disabled = false;
 		this.update();
 	}
 
@@ -227,9 +302,11 @@ class CalculatorWidget {
 	 */
 	applyUnitSystem( system ) {
 		this.inputs.concat( this.outputs ).forEach( ( item ) => {
-			if ( item.unitSelect ) {
-				item.unitSelect.selectedIndex = pickUnit( item.definition.units, system );
-			}
+			( item.repeat ? this.getRows( item ) : [ item ] ).forEach( ( row ) => {
+				if ( row.unitSelect ) {
+					row.unitSelect.selectedIndex = pickUnit( item.definition.units, system );
+				}
+			} );
 		} );
 		this.update();
 	}
@@ -259,6 +336,11 @@ class CalculatorWidget {
 
 		if ( input.type === 'boolean' ) {
 			return item.field.querySelector( 'input' ).checked ? input.points : 0;
+		}
+
+		if ( input.type === 'choice' && input.repeat !== undefined ) {
+			const selected = item.field.querySelector( 'select' ).value;
+			return selected === '' ? null : input.options[ Number( selected ) ].points;
 		}
 
 		if ( input.type === 'choice' ) {
@@ -309,6 +391,10 @@ class CalculatorWidget {
 	showInputs( resolved ) {
 		this.inputs.forEach( ( item ) => {
 			const name = item.definition.name;
+			if ( item.repeat ) {
+				// Always shown, and its first row may be gone.
+				return;
+			}
 			item.field.hidden = !resolved.visible[ name ];
 
 			if ( item.bandPoints ) {
@@ -328,7 +414,9 @@ class CalculatorWidget {
 	update() {
 		const variables = {};
 		this.inputs.forEach( ( item ) => {
-			variables[ item.definition.name ] = this.readInput( item );
+			variables[ item.definition.name ] = item.repeat ?
+				this.getRows( item ).map( ( row ) => this.readInput( row ) ) :
+				this.readInput( item );
 		} );
 
 		this.showInputs( this.calculator.resolveInputs( variables ) );

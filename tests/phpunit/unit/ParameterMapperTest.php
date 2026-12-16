@@ -200,4 +200,21 @@ class ParameterMapperTest extends MediaWikiUnitTestCase {
 		], $errors );
 		$this->assertSame( [ 'en' => 'Demo' ], $definition['title'] );
 	}
+
+	public function testRepeatedInputs() {
+		[ $definition, $errors ] = ( new ParameterMapper( 'fr' ) )->map( [
+			'input1_name' => 'dose',
+			'input1_repeat' => 'drugs',
+			'test1' => 'dose#1=30; dose#2=20; weight=70 => total=50',
+		] );
+		$this->assertSame( [], $errors );
+		$this->assertSame( 'drugs', $definition['inputs'][0]['repeat'] );
+		$this->assertSame( [ 'dose' => [ 30.0, 20.0 ], 'weight' => 70.0 ], $definition['tests'][0]['inputs'] );
+
+		// Rows are numbered from 1 without a gap, each once.
+		foreach ( [ 'dose#2=20 => total=20', 'dose#1=1; dose#1=2 => total=3', 'dose=1; dose#1=2 => total=3' ] as $test ) {
+			[ , $errors ] = ( new ParameterMapper( 'fr' ) )->map( [ 'test1' => $test ] );
+			$this->assertSame( [ [ 'param-test', 'test1' ] ], $errors, $test );
+		}
+	}
 }

@@ -89,6 +89,48 @@
 		}
 	}
 
+	// Rows the reader adds: the inputs of a row side by side, each row with
+	// its button to take it away.
+	&-repeat {
+		margin-bottom: @spacing-75;
+	}
+
+	&-repeat-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: @spacing-50 @spacing-100;
+		margin-bottom: @spacing-50;
+		padding-bottom: @spacing-50;
+		border-bottom: @border-width-base @border-style-base @border-color-subtle;
+
+		.ext-medcalc-field {
+			margin-bottom: 0;
+		}
+
+		// Its message would push the controls of the row out of line.
+		.ext-medcalc-message {
+			max-width: 14em;
+		}
+	}
+
+	// A small red cross; its name is in its title and aria-label.
+	&-repeat-remove {
+		margin-left: auto;
+		font-size: @font-size-small;
+		line-height: 1;
+	}
+
+	// There is always a first row: it is emptied, not taken away. Its cross
+	// keeps its place so that the rows stay aligned.
+	&-repeat-row:first-child &-repeat-remove {
+		visibility: hidden;
+	}
+
+	&-choice-select {
+		max-width: 100%;
+	}
+
 	&-group-heading {
 		margin-bottom: @spacing-50;
 		font-weight: @font-weight-bold;

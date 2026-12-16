@@ -9,6 +9,10 @@ namespace MediaWiki\Extension\MedicalCalculators\Expression;
  * any non-zero value is true. "and", "or" and "if" only evaluate the operands
  * they need.
  *
+ * The value of a repeated input is a list, one value per row. Such a variable
+ * is only meaningful inside sum(), mean(), count(), smallest() or largest(),
+ * which evaluate their argument once per row.
+ *
  * Anything that has no finite real result (division by zero, square root of
  * a negative number, overflow…) raises a DOMAIN error instead of yielding
  * NaN or infinity, so a calculator never displays a meaningless number.
@@ -22,8 +26,9 @@ class ExpressionEvaluator {
 
 	/**
 	 * @param array $node Syntax tree.
-	 * @param array<string,float|int|null> $variables A null value is a
-	 *   variable that exists but has not been given a value yet.
+	 * @param array<string,float|int|null|array> $variables A null value is a
+	 *   variable that exists but has not been given a value yet; a list is
+	 *   the value of a repeated input in each row.
 	 * @return float
 	 * @throws ExpressionException
 	 */
@@ -44,6 +49,12 @@ class ExpressionEvaluator {
 					throw new ExpressionException(
 						ExpressionException::MISSING_VALUE,
 						'variable "' . $name . '" has no value'
+					);
+				}
+				if ( is_array( $variables[$name] ) ) {
+					throw new ExpressionException(
+						ExpressionException::SYNTAX,
+						'repeated variable "' . $name . '" used outside of sum(), mean(), count(), smallest() or largest()'
 					);
 				}
 				return (float)$variables[$name];
@@ -134,6 +145,10 @@ class ExpressionEvaluator {
 				: $this->evaluate( $arguments[2], $variables );
 		}
 
+		if ( in_array( $name, ExpressionParser::AGGREGATES, true ) ) {
+			return $this->evaluateAggregate( $name, $arguments[0], $variables );
+		}
+
 		$values = [];
 		foreach ( $arguments as $argument ) {
 			$values[] = $this->evaluate( $argument, $variables );
@@ -173,6 +188,52 @@ class ExpressionEvaluator {
 		}
 
 		throw new ExpressionException( ExpressionException::UNKNOWN_FUNCTION, 'unknown function "' . $name . '"' );
+	}
+
+	/**
+	 * Evaluate an expression once per row of a repeated group and combine
+	 * the results.
+	 */
+	private function evaluateAggregate( string $name, array $argument, array $variables ): float {
+		$repeated = [];
+		foreach ( ExpressionParser::getVariables( $argument ) as $variable ) {
+			if ( is_array( $variables[$variable] ?? null ) ) {
+				$repeated[] = $variable;
+			}
+		}
+		if ( !$repeated ) {
+			throw new ExpressionException(
+				ExpressionException::SYNTAX,
+				$name . '() needs a repeated variable'
+			);
+		}
+
+		$rows = count( $variables[$repeated[0]] );
+		if ( $rows === 0 ) {
+			throw new ExpressionException( ExpressionException::MISSING_VALUE, 'no row has a value' );
+		}
+
+		$values = [];
+		for ( $row = 0; $row < $rows; $row++ ) {
+			$rowVariables = $variables;
+			foreach ( $repeated as $variable ) {
+				$rowVariables[$variable] = $variables[$variable][$row] ?? null;
+			}
+			$values[] = $this->evaluate( $argument, $rowVariables );
+		}
+
+		switch ( $name ) {
+			case 'sum':
+				return $this->finite( array_sum( $values ) );
+			case 'mean':
+				return $this->finite( array_sum( $values ) / $rows );
+			case 'count':
+				return (float)count( array_filter( $values, static fn ( $value ) => $value != 0 ) );
+			case 'smallest':
+				return min( $values );
+			default:
+				return max( $values );
+		}
 	}
 
 	private function finite( float $value ): float {

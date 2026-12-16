@@ -47,8 +47,14 @@ class Calculator {
 		const variables = {};
 		const visible = {};
 		const points = {};
+		const rows = this.getFilledRows( inputVariables );
 
 		this.definition.inputs.forEach( ( input, i ) => {
+			if ( input.repeat !== undefined ) {
+				variables[ input.name ] = rows[ input.name ];
+				visible[ input.name ] = true;
+				return;
+			}
 			let value = inputVariables[ input.name ];
 			if ( value === undefined ) {
 				value = null;
@@ -82,6 +88,51 @@ class Calculator {
 	}
 
 	/**
+	 * The values of the repeated inputs, without the rows left empty: a row
+	 * counts as soon as one of its inputs has a value or is ticked.
+	 *
+	 * @param {Object} inputVariables
+	 * @return {Object} Input name => one value per row.
+	 */
+	getFilledRows( inputVariables ) {
+		const groups = {};
+		this.definition.inputs.forEach( ( input ) => {
+			if ( input.repeat !== undefined ) {
+				( groups[ input.repeat ] = groups[ input.repeat ] || [] ).push( input );
+			}
+		} );
+
+		const rows = {};
+		Object.keys( groups ).forEach( ( group ) => {
+			const inputs = groups[ group ];
+			const values = {};
+			let count = 0;
+			inputs.forEach( ( input ) => {
+				values[ input.name ] = Array.isArray( inputVariables[ input.name ] ) ? inputVariables[ input.name ] : [];
+				count = Math.max( count, values[ input.name ].length );
+				rows[ input.name ] = [];
+			} );
+			const read = ( input, row ) => {
+				const value = values[ input.name ][ row ];
+				return value === undefined ? null : value;
+			};
+			for ( let row = 0; row < count; row++ ) {
+				const filled = inputs.some( ( input ) => {
+					const value = read( input, row );
+					return input.type === 'boolean' ? Boolean( value ) : value !== null;
+				} );
+				if ( filled ) {
+					inputs.forEach( ( input ) => {
+						const value = read( input, row );
+						rows[ input.name ].push( input.type === 'boolean' ? Number( value ) : value );
+					} );
+				}
+			}
+		} );
+		return rows;
+	}
+
+	/**
 	 * The points of the first band whose bound admits the value.
 	 *
 	 * @param {Object[]} bands
@@ -109,7 +160,15 @@ class Calculator {
 		const variables = {};
 		this.definition.inputs.forEach( ( input ) => {
 			const value = inputs[ input.name ];
-			if ( input.type === 'boolean' ) {
+			if ( input.repeat !== undefined ) {
+				// One value per row.
+				variables[ input.name ] = ( Array.isArray( value ) ? value : [] ).map( ( row ) => {
+					if ( input.type === 'boolean' ) {
+						return row ? input.points : 0;
+					}
+					return row === undefined || row === null ? null : Number( row );
+				} );
+			} else if ( input.type === 'boolean' ) {
 				variables[ input.name ] = value ? input.points : 0;
 			} else {
 				variables[ input.name ] = value === undefined || value === null ? null : Number( value );
@@ -193,7 +252,7 @@ class Calculator {
 		let sum = 0;
 		this.definition.inputs.forEach( ( input ) => {
 			const banded = !!input.bands;
-			if ( !visible[ input.name ] || ( input.type === 'number' && !banded ) ) {
+			if ( input.repeat !== undefined || !visible[ input.name ] || ( input.type === 'number' && !banded ) ) {
 				return;
 			}
 			const value = variables[ input.name + ( banded ? '_points' : '' ) ];

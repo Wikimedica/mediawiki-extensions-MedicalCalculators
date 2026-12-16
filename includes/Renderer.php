@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\MedicalCalculators;
 use MediaWiki\Html\Html;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\PPFrame;
+use MediaWiki\Parser\Sanitizer;
 
 /**
  * Renders a validated calculator definition as an HTML form.
@@ -236,7 +237,12 @@ class Renderer {
 			}
 		};
 
-		foreach ( $inputs as $input ) {
+		foreach ( $inputs as $k => $input ) {
+			$repeat = $input['repeat'] ?? null;
+			if ( $repeat !== null && $k > 0 && ( $inputs[$k - 1]['repeat'] ?? null ) === $repeat ) {
+				// Rendered with the first input of its row.
+				continue;
+			}
 			if ( isset( $input['heading'] ) ) {
 				$closeGroup();
 				$group = [
@@ -245,15 +251,67 @@ class Renderer {
 					'fields' => '',
 				];
 			}
-			if ( $group !== null ) {
-				$group['fields'] .= $this->renderInput( $input );
+
+			if ( $repeat !== null ) {
+				$row = [];
+				for ( $j = $k; $j < count( $inputs ) && ( $inputs[$j]['repeat'] ?? null ) === $repeat; $j++ ) {
+					$row[] = $inputs[$j];
+				}
+				$fields = $this->renderRepeat( $repeat, $row );
 			} else {
-				$html .= $this->renderInput( $input );
+				$fields = $this->renderInput( $input );
+			}
+			if ( $group !== null ) {
+				$group['fields'] .= $fields;
+			} else {
+				$html .= $fields;
 			}
 		}
 		$closeGroup();
 
 		return $html;
+	}
+
+	/**
+	 * A group of inputs the reader can add rows of. One row is rendered; the
+	 * script copies it when the reader asks for another.
+	 *
+	 * @param string $name Name of the group.
+	 * @param array[] $inputs Inputs that make up a row.
+	 * @return string HTML
+	 */
+	private function renderRepeat( string $name, array $inputs ): string {
+		$row = '';
+		foreach ( $inputs as $input ) {
+			$row .= $this->renderInput( $input );
+		}
+		$remove = $this->parser->msg( 'medicalcalculators-repeat-remove' )->text();
+		$row .= Html::element(
+			'button',
+			[
+				'type' => 'button',
+				'class' => 'cdx-button cdx-button--action-destructive cdx-button--weight-quiet '
+					. 'cdx-button--icon-only ext-medcalc-repeat-remove',
+				'title' => $remove,
+				'aria-label' => $remove,
+			],
+			'✕'
+		);
+
+		return Html::rawElement(
+			'div',
+			[ 'class' => 'ext-medcalc-repeat', 'data-repeat' => $name ],
+			Html::rawElement(
+				'div',
+				[ 'class' => 'ext-medcalc-repeat-rows' ],
+				Html::rawElement( 'div', [ 'class' => 'ext-medcalc-repeat-row' ], $row )
+			)
+			. Html::element(
+				'button',
+				[ 'type' => 'button', 'class' => 'cdx-button ext-medcalc-repeat-add' ],
+				$this->parser->msg( 'medicalcalculators-repeat-add' )->text()
+			)
+		);
 	}
 
 	private function renderInput( array $input ): string {
@@ -266,6 +324,24 @@ class Renderer {
 				break;
 
 			case 'choice':
+				if ( isset( $input['repeat'] ) ) {
+					// In a row, a list takes less room than radio buttons.
+					$options = Html::element( 'option', [ 'value' => '' ], '' );
+					foreach ( $input['options'] as $k => $option ) {
+						$options .= Html::element(
+							'option',
+							[ 'value' => $k ],
+							Sanitizer::stripAllTags( $this->inline( $option['label'] ) )
+						);
+					}
+					$html = Html::rawElement( 'label', [ 'class' => 'ext-medcalc-label', 'for' => $id ], $label )
+						. Html::rawElement(
+							'select',
+							[ 'id' => $id, 'class' => 'cdx-select ext-medcalc-choice-select' ],
+							$options
+						);
+					break;
+				}
 				$html = Html::rawElement( 'div', [ 'class' => 'ext-medcalc-label', 'id' => $id . '-label' ], $label );
 				foreach ( $input['options'] as $k => $option ) {
 					$html .= $this->renderToggle(
@@ -313,7 +389,7 @@ class Renderer {
 			'class' => 'ext-medcalc-field ext-medcalc-field--' . $input['type'],
 			'data-input' => $input['name'],
 		];
-		if ( $input['type'] === 'choice' ) {
+		if ( $input['type'] === 'choice' && !isset( $input['repeat'] ) ) {
 			$attributes['role'] = 'radiogroup';
 			$attributes['aria-labelledby'] = $id . '-label';
 		}

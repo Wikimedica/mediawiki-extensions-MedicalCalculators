@@ -20,6 +20,8 @@ use MediaWiki\Extension\MedicalCalculators\Expression\ExpressionParser;
  *   (or 0) for a boolean;
  * - a number with bands also gives the variable <name>_points, the points of
  *   the band its value falls in;
+ * - a repeated input is a list, one value per row the reader filled in; a
+ *   formula reaches it through sum(), mean(), count(), smallest(), largest();
  * - an input whose showIf condition is not true is not shown and counts for
  *   nothing: 0 for a boolean, no value otherwise;
  * - outputs are computed in order, and each one becomes a variable for the
@@ -86,9 +88,15 @@ class Calculator {
 		$resolved = [];
 		$visible = [];
 		$points = [];
+		$rows = $this->getFilledRows( $variables );
 
 		foreach ( $this->definition['inputs'] as $i => $input ) {
 			$name = $input['name'];
+			if ( isset( $input['repeat'] ) ) {
+				$resolved[$name] = $rows[$name];
+				$visible[$name] = true;
+				continue;
+			}
 			$value = $variables[$name] ?? null;
 
 			$shown = true;
@@ -113,6 +121,48 @@ class Calculator {
 		}
 
 		return [ 'variables' => $resolved, 'visible' => $visible, 'points' => $points ];
+	}
+
+	/**
+	 * The values of the repeated inputs, without the rows left empty: a row
+	 * counts as soon as one of its inputs has a value or is ticked.
+	 *
+	 * @param array $variables
+	 * @return array<string,array<int,float|null>> Input name => one value per row.
+	 */
+	private function getFilledRows( array $variables ): array {
+		$groups = [];
+		foreach ( $this->definition['inputs'] as $input ) {
+			if ( isset( $input['repeat'] ) ) {
+				$groups[$input['repeat']][] = $input;
+			}
+		}
+
+		$rows = [];
+		foreach ( $groups as $inputs ) {
+			$values = [];
+			$count = 0;
+			foreach ( $inputs as $input ) {
+				$values[$input['name']] = is_array( $variables[$input['name']] ?? null )
+					? array_values( $variables[$input['name']] ) : [];
+				$count = max( $count, count( $values[$input['name']] ) );
+				$rows[$input['name']] = [];
+			}
+			for ( $row = 0; $row < $count; $row++ ) {
+				$filled = false;
+				foreach ( $inputs as $input ) {
+					$value = $values[$input['name']][$row] ?? null;
+					$filled = $filled || ( $input['type'] === 'boolean' ? (bool)$value : $value !== null );
+				}
+				if ( $filled ) {
+					foreach ( $inputs as $input ) {
+						$value = $values[$input['name']][$row] ?? null;
+						$rows[$input['name']][] = $input['type'] === 'boolean' ? (float)$value : $value;
+					}
+				}
+			}
+		}
+		return $rows;
 	}
 
 	/**
@@ -143,7 +193,15 @@ class Calculator {
 		$variables = [];
 		foreach ( $this->definition['inputs'] as $input ) {
 			$value = $inputs[$input['name']] ?? null;
-			if ( $input['type'] === 'boolean' ) {
+			if ( isset( $input['repeat'] ) ) {
+				// One value per row.
+				$variables[$input['name']] = array_map(
+					static fn ( $row ) => $input['type'] === 'boolean'
+						? ( $row ? (float)$input['points'] : 0.0 )
+						: ( $row === null ? null : (float)$row ),
+					is_array( $value ) ? $value : []
+				);
+			} elseif ( $input['type'] === 'boolean' ) {
 				$variables[$input['name']] = $value ? (float)$input['points'] : 0.0;
 			} else {
 				$variables[$input['name']] = $value === null ? null : (float)$value;
@@ -239,7 +297,7 @@ class Calculator {
 		$sum = 0.0;
 		foreach ( $this->definition['inputs'] as $input ) {
 			$banded = isset( $input['bands'] );
-			if ( !$visible[$input['name']] || ( $input['type'] === 'number' && !$banded ) ) {
+			if ( isset( $input['repeat'] ) || !$visible[$input['name']] || ( $input['type'] === 'number' && !$banded ) ) {
 				continue;
 			}
 			$value = $variables[$input['name'] . ( $banded ? '_points' : '' )] ?? null;

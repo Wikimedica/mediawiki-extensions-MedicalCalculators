@@ -34,13 +34,24 @@ class DefinitionValidator {
 	/** The identifier must fit, with its prefix, in the name of a page property (60 bytes). */
 	private const ID_MAX_LENGTH = 50;
 
+	/**
+	 * Upper bounds of a definition. Every test is run on every formula each
+	 * time a page is parsed, so the work grows with their product: without
+	 * bounds, one preview could keep a server process busy for minutes.
+	 * The length of an expression also bounds how deep it nests, which the
+	 * JavaScript engine tolerates far less than PHP.
+	 */
+	public const MAX_EXPRESSION_LENGTH = 1000;
+	public const MAX_ITEMS = [ 'inputs' => 100, 'outputs' => 50, 'tests' => 200 ];
+
 	private const ROOT_KEYS = [ 'schema', 'id', 'title', 'description', 'notes', 'references', 'inputs', 'outputs', 'tests' ];
 	private const INPUT_KEYS = [
 		'number' => [
-			'name', 'type', 'label', 'help', 'heading', 'showIf', 'codes', 'units', 'min', 'max', 'warnMin', 'warnMax', 'bands',
+			'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'units', 'min', 'max', 'warnMin',
+			'warnMax', 'bands',
 		],
-		'boolean' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'codes', 'points' ],
-		'choice' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'codes', 'options' ],
+		'boolean' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'points' ],
+		'choice' => [ 'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'options' ],
 	];
 	public const OUTPUT_TYPES = [ 'number', 'text' ];
 	private const TEXT_OUTPUT_KEYS = [ 'name', 'type', 'label', 'hidden', 'ranges', 'codes' ];
@@ -50,6 +61,12 @@ class DefinitionValidator {
 
 	/** @var array[] */
 	private array $errors = [];
+
+	/** @var array<string,string> Name of each repeated input => name of its group. */
+	private array $repeated = [];
+
+	/** @var string|null Group of the input validated last. */
+	private ?string $lastRepeat = null;
 
 	private ExpressionParser $parser;
 
@@ -64,6 +81,8 @@ class DefinitionValidator {
 	 */
 	public function validate( $definition ): array {
 		$this->errors = [];
+		$this->repeated = [];
+		$this->lastRepeat = null;
 
 		if ( !is_array( $definition ) || ( $definition && array_is_list( $definition ) ) ) {
 			return [ null, [ [ 'not-object' ] ] ];
@@ -128,6 +147,10 @@ class DefinitionValidator {
 			$this->errors[] = [ 'empty-list', $key ];
 			return [];
 		}
+		if ( count( $list ) > self::MAX_ITEMS[$key] ) {
+			$this->errors[] = [ 'too-many', $key, (string)self::MAX_ITEMS[$key] ];
+			return [];
+		}
 		foreach ( $list as $i => $item ) {
 			if ( !is_array( $item ) ) {
 				$this->errors[] = [ 'invalid', $key, (string)( $i + 1 ) ];
@@ -152,6 +175,8 @@ class DefinitionValidator {
 		$this->text( $normalised, $input, $where, 'help', false );
 		$this->text( $normalised, $input, $where, 'heading', false );
 		$this->codes( $normalised, $input, $where );
+
+		$this->repeat( $normalised, $input, $where );
 
 		if ( isset( $input['showIf'] ) ) {
 			if ( !is_string( $input['showIf'] ) ) {
@@ -200,6 +225,41 @@ class DefinitionValidator {
 		}
 
 		return $normalised;
+	}
+
+	/**
+	 * A repeated input belongs to a group of consecutive inputs the reader
+	 * can add rows of (one row per drug, per lesion…). Its value is a list,
+	 * which formulas reach through sum(), mean(), count(), smallest() and
+	 * largest().
+	 */
+	private function repeat( array &$normalised, array $input, string $where ): void {
+		$group = $input['repeat'] ?? null;
+		$previous = $this->lastRepeat;
+		$this->lastRepeat = null;
+		if ( $group === null ) {
+			return;
+		}
+		if ( !is_string( $group ) || !ExpressionParser::isValidVariableName( $group ) ) {
+			$this->errors[] = [ 'invalid', $where, 'repeat' ];
+			return;
+		}
+		// A row is laid out and filled in as a whole: nothing in it is
+		// conditional, and points by band have no row to be shown in.
+		foreach ( [ 'showIf', 'bands' ] as $key ) {
+			if ( isset( $input[$key] ) ) {
+				$this->errors[] = [ 'repeat-unsupported', $where, $key ];
+			}
+		}
+		if ( $group !== $previous && in_array( $group, $this->repeated, true ) ) {
+			$this->errors[] = [ 'repeat-split', $where, $group ];
+		}
+
+		$normalised['repeat'] = $group;
+		$this->lastRepeat = $group;
+		if ( $normalised['name'] !== '' ) {
+			$this->repeated[$normalised['name']] = $group;
+		}
 	}
 
 	/**
@@ -331,7 +391,8 @@ class DefinitionValidator {
 			} elseif ( $this->expression( $where, $output['formula'], $scope ) ) {
 				$normalised['formula'] = $output['formula'];
 			}
-		} elseif ( !array_diff( $scope, [ 'number', 'output' ] ) ) {
+		} elseif ( !array_diff( array_diff_key( $scope, $this->repeated ), [ 'number', 'output' ] ) ) {
+			// Repeated inputs are not part of the automatic sum either.
 			$this->errors[] = [ 'no-points', $where ];
 		}
 
@@ -429,6 +490,16 @@ class DefinitionValidator {
 			$input = $inputs[$name] ?? null;
 			if ( $input === null ) {
 				$this->errors[] = [ 'test-input', (string)$number, (string)$name ];
+			} elseif ( isset( $input['repeat'] ) ) {
+				// One value per row.
+				$rows = is_array( $value ) && $value && array_is_list( $value ) ? $value : [ null ];
+				foreach ( $rows as $row ) {
+					if ( !self::isNumber( $row ) || !$this->isAcceptedTestValue( $input, (float)$row ) ) {
+						$this->errors[] = [ 'test-value', (string)$number, (string)$name ];
+						continue 2;
+					}
+				}
+				$normalised['inputs'][$name] = array_map( 'floatval', $rows );
 			} elseif ( !self::isNumber( $value ) || !$this->isAcceptedTestValue( $input, (float)$value ) ) {
 				$this->errors[] = [ 'test-value', (string)$number, (string)$name ];
 			} else {
@@ -524,6 +595,10 @@ class DefinitionValidator {
 	 * @return bool Whether the expression is valid.
 	 */
 	private function expression( string $where, string $expression, array $scope ): bool {
+		if ( strlen( $expression ) > self::MAX_EXPRESSION_LENGTH ) {
+			$this->errors[] = [ 'expression-too-long', $where, (string)self::MAX_EXPRESSION_LENGTH ];
+			return false;
+		}
 		try {
 			$tree = $this->parser->parse( $expression );
 		} catch ( ExpressionException $e ) {
@@ -538,7 +613,49 @@ class DefinitionValidator {
 				$valid = false;
 			}
 		}
-		return $valid;
+		return $valid && $this->aggregates( $where, $tree, false );
+	}
+
+	/**
+	 * Check how an expression uses the repeated inputs: only inside an
+	 * aggregate function, which takes the rows of one group and cannot
+	 * contain another aggregate.
+	 */
+	private function aggregates( string $where, array $node, bool $inside ): bool {
+		switch ( $node[0] ) {
+			case 'var':
+				if ( !$inside && isset( $this->repeated[$node[1]] ) ) {
+					$this->errors[] = [ 'repeat-outside', $where, $node[1] ];
+					return false;
+				}
+				return true;
+			case 'neg':
+			case 'not':
+				return $this->aggregates( $where, $node[1], $inside );
+			case 'bin':
+				return $this->aggregates( $where, $node[2], $inside ) && $this->aggregates( $where, $node[3], $inside );
+			case 'call':
+				if ( in_array( $node[1], ExpressionParser::AGGREGATES, true ) ) {
+					$groups = [];
+					foreach ( ExpressionParser::getVariables( $node[2][0] ) as $variable ) {
+						if ( isset( $this->repeated[$variable] ) ) {
+							$groups[$this->repeated[$variable]] = true;
+						}
+					}
+					if ( $inside || count( $groups ) !== 1 ) {
+						$this->errors[] = [ 'aggregate', $where, $node[1] ];
+						return false;
+					}
+					$inside = true;
+				}
+				foreach ( $node[2] as $argument ) {
+					if ( !$this->aggregates( $where, $argument, $inside ) ) {
+						return false;
+					}
+				}
+				return true;
+		}
+		return true;
 	}
 
 	/**

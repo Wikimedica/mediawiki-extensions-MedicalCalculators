@@ -100,6 +100,16 @@ not a second definition.
 - `inputN_show_if` is an expression over the inputs that precede it: the
   input is shown only while it is true. Hidden, it counts for nothing (0 for
   a boolean, no value otherwise), and so does whatever was entered in it.
+- `inputN_repeat = <group>` makes an input part of a row the reader can add
+  any number of times (one per drug, per measurement, per lesion):
+  consecutive inputs with the same group name form the row. Such an input
+  has one value per row, which formulas reach through `sum(x)`, `mean(x)`,
+  `count(x)` (rows where `x` is not 0), `smallest(x)` and `largest(x)`; the
+  argument is an expression evaluated for each row, as in
+  `sum(drug * dose)`. Rows left empty are ignored; a row half filled in
+  holds the result back. In a test, the value in row K is written
+  `name#K=value`. A repeated input cannot have `show_if` or bands, and is
+  left out of the automatic sum of an output without a formula.
 - `outputN_type = text` makes an output a conclusion chosen by conditions:
   the first range whose `outputN_rangeK_when` is true is displayed; the last
   range may have no condition and is then the "otherwise" case. While a
@@ -115,7 +125,8 @@ not a second definition.
 Numbers (decimal point), variables, `+ - * / ^`, parentheses, comparisons
 (`== != < <= > >=`), `and`, `or`, `not`, `true`, `false`, and the functions
 `sqrt ln log10 exp abs floor ceil round(x[, decimals]) min max if(condition,
-then, else)`. Anything without a finite real result is an error, never `NaN`.
+then, else)`, plus `sum mean count smallest largest` over the rows of a
+repeated group. Function names cannot be used as variable names. Anything without a finite real result is an error, never `NaN`.
 
 The language is implemented twice, on purpose: in PHP
 (`includes/Expression/`), to run the tests embedded in a definition when a

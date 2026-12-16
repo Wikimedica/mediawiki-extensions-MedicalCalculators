@@ -88,5 +88,21 @@
 	{ "expression": "a[0]", "variables": { "a": 1 }, "error": "syntax" },
 	{ "expression": "alert('x')", "error": "syntax" },
 	{ "expression": "constructor", "variables": {}, "error": "unknown-variable", "comment": "JavaScript object internals are not variables" },
-	{ "expression": "toString(1)", "error": "unknown-function" }
+	{ "expression": "toString(1)", "error": "unknown-function" },
+
+	{ "expression": "sum(dose * factor)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 100 },
+	{ "expression": "mean(dose)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 20 },
+	{ "expression": "count(dose >= 20)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 2 },
+	{ "expression": "count(on)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 2 },
+	{ "expression": "smallest(dose)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 10 },
+	{ "expression": "largest(dose * factor)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 40 },
+	{ "expression": "sum(dose) / w + 1", "variables": {"dose": [30, 20], "w": 10}, "result": 6, "comment": "Ordinary variables keep their value in every row" },
+	{ "expression": "sum(if(on, dose, 0))", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "result": 40 },
+	{ "expression": "dose + 1", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "error": "syntax", "comment": "A repeated variable only has a value inside an aggregate" },
+	{ "expression": "sum(w)", "variables": {"w": 10}, "error": "syntax" },
+	{ "expression": "sum(sum(dose))", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "error": "syntax" },
+	{ "expression": "sum(dose)", "variables": {"dose": []}, "error": "missing-value", "comment": "No row filled in yet" },
+	{ "expression": "sum(dose * factor)", "variables": {"dose": [30, null], "factor": [1, 2]}, "error": "missing-value", "comment": "A row left half empty" },
+	{ "expression": "sum(1 / dose)", "variables": {"dose": [2, 0]}, "error": "domain" },
+	{ "expression": "sum(dose, factor)", "variables": {"dose": [30, 20, 10], "factor": [1, 1.5, 4], "on": [1, 0, 1]}, "error": "argument-count" }
 ]

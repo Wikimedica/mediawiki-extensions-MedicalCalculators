@@ -196,6 +196,11 @@
 					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
 					"type": "string"
 				},
+				"repeat": {
+					"description": "Name of a group of consecutive inputs the reader can add rows of. A repeated input has one value per row; formulas reach it through sum(), mean(), count(), smallest() and largest(), whose argument is evaluated for each row. It cannot have showIf or bands.",
+					"type": "string",
+					"pattern": "^[a-z][a-z0-9_]*$"
+				},
 				"bands": {
 					"description": "Points the number is worth, by band: the first band whose bound admits the value (in the canonical unit) gives the points. They are added to an output without a formula, and are the variable <name>_points in formulas. Only the last band may have no bound.",
 					"type": "array",
@@ -265,6 +270,11 @@
 				"showIf": {
 					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
 					"type": "string"
+				},
+				"repeat": {
+					"description": "Name of a group of consecutive inputs the reader can add rows of. A repeated input has one value per row; formulas reach it through sum(), mean(), count(), smallest() and largest(), whose argument is evaluated for each row. It cannot have showIf or bands.",
+					"type": "string",
+					"pattern": "^[a-z][a-z0-9_]*$"
 				}
 			}
 		},
@@ -321,6 +331,11 @@
 				"showIf": {
 					"description": "Expression over the inputs that precede this one. The input is shown only while it is true; hidden, it counts for nothing (0 for a boolean, no value otherwise).",
 					"type": "string"
+				},
+				"repeat": {
+					"description": "Name of a group of consecutive inputs the reader can add rows of. A repeated input has one value per row; formulas reach it through sum(), mean(), count(), smallest() and largest(), whose argument is evaluated for each row. It cannot have showIf or bands.",
+					"type": "string",
+					"pattern": "^[a-z][a-z0-9_]*$"
 				}
 			}
 		},
@@ -470,10 +485,13 @@
 			"additionalProperties": false,
 			"properties": {
 				"inputs": {
-					"description": "Input name => value: a number in the canonical unit, 1 or 0 for a boolean, the points of an option for a choice. A boolean left out is unchecked.",
+					"description": "Input name => value: a number in the canonical unit, 1 or 0 for a boolean, the points of an option for a choice; for a repeated input, the list of its values, one per row. A boolean left out is unchecked.",
 					"type": "object",
 					"additionalProperties": {
-						"type": "number"
+						"oneOf": [
+							{ "type": "number" },
+							{ "type": "array", "minItems": 1, "items": { "type": "number" } }
+						]
 					}
 				},
 				"expect": {

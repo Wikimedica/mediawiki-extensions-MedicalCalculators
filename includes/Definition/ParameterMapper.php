@@ -18,6 +18,8 @@ namespace MediaWiki\Extension\MedicalCalculators\Definition;
  *   inputN_name, inputN_type, inputN_label, inputN_help
  *   inputN_heading               starts a group of inputs, up to the next heading
  *   inputN_show_if               expression: the input is only shown when it is true
+ *   inputN_repeat                name of a group of consecutive inputs the reader can add rows of;
+ *                                in a test, the value of row K is written name#K=value
  *   inputN_bandK_max, inputN_bandK_below, inputN_bandK_points   points a number is worth, by band
  *   inputN_unit, inputN_unit_system
  *   inputN_unitK, inputN_unitK_system, inputN_unitK_factor, inputN_unitK_offset   (K >= 2)
@@ -131,6 +133,8 @@ class ParameterMapper {
 			$input['type'] = $value;
 		} elseif ( $field === 'show_if' ) {
 			$input['showIf'] = $value;
+		} elseif ( $field === 'repeat' ) {
+			$input['repeat'] = $value;
 		} elseif ( preg_match( '/^band([0-9]+)_(max|below|points)$/', $field, $m ) ) {
 			$input['bands'][(int)$m[1]][$m[2]] = $this->number( $name, $value );
 		} elseif ( preg_match( '/^(help|heading)' . self::LANGUAGE_SUFFIX . '$/', $field, $m ) ) {
@@ -238,7 +242,7 @@ class ParameterMapper {
 
 	/**
 	 * @param string $text "a=1; b=2"
-	 * @return array<string,float>|null Null on a syntax error.
+	 * @return array<string,float|float[]>|null Null on a syntax error.
 	 */
 	private function parseAssignments( string $text ): ?array {
 		$values = [];
@@ -249,10 +253,31 @@ class ParameterMapper {
 			$parts = explode( '=', $assignment );
 			$number = count( $parts ) === 2 ? self::parseNumber( $parts[1] ) : null;
 			$variable = trim( $parts[0] );
-			if ( $number === null || $variable === '' || isset( $values[$variable] ) ) {
+			if ( $number === null || $variable === '' ) {
 				return null;
 			}
-			$values[$variable] = $number;
+			// name#2 is the value of a repeated input in its second row.
+			if ( preg_match( '/^(.+)#([1-9][0-9]*)$/', $variable, $m ) ) {
+				if ( isset( $values[$m[1]] ) && !is_array( $values[$m[1]] ) || isset( $values[$m[1]][(int)$m[2]] ) ) {
+					return null;
+				}
+				$values[$m[1]][(int)$m[2]] = $number;
+			} elseif ( isset( $values[$variable] ) ) {
+				return null;
+			} else {
+				$values[$variable] = $number;
+			}
+		}
+
+		foreach ( $values as $variable => $rows ) {
+			if ( is_array( $rows ) ) {
+				ksort( $rows );
+				// Rows are numbered from 1 without a gap.
+				if ( array_keys( $rows ) !== range( 1, count( $rows ) ) ) {
+					return null;
+				}
+				$values[$variable] = array_values( $rows );
+			}
 		}
 		return $values;
 	}
