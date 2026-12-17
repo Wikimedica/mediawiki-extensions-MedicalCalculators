@@ -29,6 +29,8 @@
 	"medicalcalculators-error-not-object": "Error in a calculator definition.",
 	"medicalcalculators-error-schema": "Error in a calculator definition.\n* $1 - the schema version found",
 	"medicalcalculators-error-unknown-param": "Error in a calculator definition.\n* $1 - name of the template parameter",
+	"medicalcalculators-error-param-gap": "Error in the parameters of a calculator.\n* $1 - start of the name of the missing parameters (for example input2 or output1_range3)\n* $2 - start of the name of the parameters that come after the gap",
+	"medicalcalculators-error-param-leading-zero": "Error in the parameters of a calculator.\n* $1 - name of the parameter",
 	"medicalcalculators-error-param-language": "Error in a calculator definition.\n* $1 - name of the template parameter\n* $2 - the same name with the language code of the wiki",
 	"medicalcalculators-error-param-number": "Error in a calculator definition.\n* $1 - name of the template parameter\n* $2 - its value",
 	"medicalcalculators-error-param-boolean": "Error in a calculator definition.\n* $1 - name of the template parameter\n* $2 - its value",

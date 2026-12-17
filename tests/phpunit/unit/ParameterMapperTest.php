@@ -233,4 +233,32 @@ class ParameterMapperTest extends MediaWikiUnitTestCase {
 		[ , $errors ] = ( new ParameterMapper( 'fr' ) )->map( [ 'test1' => 'lmp=2024-02-30 => weeks=1' ] );
 		$this->assertSame( [ [ 'param-test', 'test1' ] ], $errors );
 	}
+
+	public function testNumberingHasNoGapNorLeadingZero() {
+		$map = static fn ( array $parameters ) => ( new ParameterMapper( 'fr' ) )->map( $parameters )[1];
+
+		$this->assertSame(
+			[ [ 'param-gap', 'input2', 'input3' ] ],
+			$map( [ 'input1_name' => 'a', 'input3_name' => 'b' ] )
+		);
+		$this->assertSame(
+			[ [ 'param-gap', 'output1_range2', 'output1_range3' ] ],
+			$map( [ 'output1_range1_max' => '1', 'output1_range3_max' => '2' ] )
+		);
+		$this->assertSame( [ [ 'param-gap', 'test1', 'test2' ] ], $map( [ 'test2' => 'a=1 => b=1' ] ) );
+		// "unit" is the first unit.
+		$this->assertSame( [], $map( [ 'input1_unit' => 'kg', 'input1_unit2' => 'lb' ] ) );
+
+		$this->assertSame(
+			[ [ 'param-leading-zero', 'test01' ] ],
+			$map( [ 'test1' => 'a=1 => b=1', 'test01' => 'a=2 => b=2' ] )
+		);
+		$this->assertSame(
+			[ [ 'param-leading-zero', 'input1_option02_points' ] ],
+			$map( [ 'input1_option1_points' => '1', 'input1_option02_points' => '2' ] )
+		);
+		$this->assertSame( [], $map( [ 'input10_name' => 'a' ] + array_fill_keys(
+			array_map( static fn ( $i ) => "input{$i}_name", range( 1, 9 ) ), 'x'
+		) ) );
+	}
 }

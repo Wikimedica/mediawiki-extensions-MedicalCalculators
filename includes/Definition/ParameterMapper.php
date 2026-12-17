@@ -62,6 +62,9 @@ class ParameterMapper {
 	private const TEXT_WITHOUT_LANGUAGE =
 		'/^(?:title|description|notes|references|input[0-9]+_(?:label|help|heading|option[0-9]+_label)|output[0-9]+_(?:label|range[0-9]+_label))$/';
 
+	/** A number written with a leading zero, which would stand for the same item as the one without. */
+	private const LEADING_ZERO = '/(?:^|_)(?:input|output|test|table|band|option|range|unit)0[0-9]/';
+
 	/** @var array[] Errors as [ message key suffix, parameters… ]. */
 	private array $errors = [];
 
@@ -87,7 +90,10 @@ class ParameterMapper {
 				continue;
 			}
 
-			if ( preg_match( self::TEXT_WITHOUT_LANGUAGE, $name ) ) {
+			if ( preg_match( self::LEADING_ZERO, $name ) ) {
+				// "test01" would silently replace "test1".
+				$this->errors[] = [ 'param-leading-zero', $name ];
+			} elseif ( preg_match( self::TEXT_WITHOUT_LANGUAGE, $name ) ) {
 				$this->errors[] = [ 'param-language', $name, $name . '_' . $this->contentLanguage ];
 			} elseif ( $name === 'id' ) {
 				$definition['id'] = $value;
@@ -116,11 +122,15 @@ class ParameterMapper {
 			}
 		}
 
-		$definition['inputs'] = array_map( [ $this, 'finishItem' ], self::toList( $items['input'] ) );
-		$definition['outputs'] = array_map( [ $this, 'finishItem' ], self::toList( $items['output'] ) );
-		$definition['tests'] = self::toList( $tests );
+		foreach ( [ 'input' => 'inputs', 'output' => 'outputs' ] as $prefix => $key ) {
+			foreach ( $items[$prefix] as $number => $item ) {
+				$items[$prefix][$number] = $this->finishItem( $prefix . $number, $item );
+			}
+			$definition[$key] = $this->toList( $prefix, $items[$prefix] );
+		}
+		$definition['tests'] = $this->toList( 'test', $tests );
 		if ( $tables ) {
-			$definition['tables'] = self::toList( $tables );
+			$definition['tables'] = $this->toList( 'table', $tables );
 		}
 
 		return [ $definition, $this->errors ];
@@ -255,17 +265,32 @@ class ParameterMapper {
 	}
 
 	/** Turn the index-keyed sub-lists of an input or output into lists. */
-	private function finishItem( array $item ): array {
-		foreach ( [ 'units', 'options', 'ranges', 'bands' ] as $key ) {
+	private function finishItem( string $name, array $item ): array {
+		foreach ( [ 'units' => 'unit', 'options' => 'option', 'ranges' => 'range', 'bands' => 'band' ] as $key => $prefix ) {
 			if ( isset( $item[$key] ) ) {
-				$item[$key] = self::toList( $item[$key] );
+				$item[$key] = $this->toList( $name . '_' . $prefix, $item[$key] );
 			}
 		}
 		return $item;
 	}
 
-	private static function toList( array $indexed ): array {
+	/**
+	 * Turn numbered items into a list. They must be numbered from 1 without
+	 * a gap: the validator names an item by its place in the list, so that
+	 * with "input1" and "input3" alone, an error in "input3" would be
+	 * reported as being in "input2".
+	 *
+	 * @param string $prefix What the parameters of these items start with, such as "input2_option"
+	 * @param array $indexed Items by their number
+	 */
+	private function toList( string $prefix, array $indexed ): array {
 		ksort( $indexed );
+		foreach ( array_keys( $indexed ) as $place => $number ) {
+			if ( $number !== $place + 1 ) {
+				$this->errors[] = [ 'param-gap', $prefix . ( $place + 1 ), $prefix . $number ];
+				break;
+			}
+		}
 		return array_values( $indexed );
 	}
 

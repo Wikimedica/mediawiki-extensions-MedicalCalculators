@@ -29,6 +29,8 @@
 	"medicalcalculators-error-not-object": "La définition doit être un objet JSON.",
 	"medicalcalculators-error-schema": "Version de schéma non prise en charge : « $1 ».",
 	"medicalcalculators-error-unknown-param": "Paramètre inconnu : « $1 ».",
+	"medicalcalculators-error-param-gap": "Il manque « $1 » : le paramètre « $2 » existe, mais la numérotation doit se suivre à partir de 1, sans trou. Renumérotez les suivants.",
+	"medicalcalculators-error-param-leading-zero": "Le paramètre « $1 » a un numéro qui commence par un zéro. Écrivez-le sans zéro initial (test1 et non test01).",
 	"medicalcalculators-error-param-language": "Paramètre « $1 » : la langue du texte doit être précisée, par exemple « $2 ».",
 	"medicalcalculators-error-param-number": "Paramètre « $1 » : « $2 » n'est pas un nombre valide.",
 	"medicalcalculators-error-param-boolean": "Paramètre « $1 » : « $2 » n'est ni oui ni non.",
