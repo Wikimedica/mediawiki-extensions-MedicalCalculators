@@ -28,6 +28,8 @@ class ApiMedicalCalculatorTest extends ApiTestCase {
 		// extensions refuse on a wiki in another language; the definitions
 		// used here are in French.
 		$this->overrideConfigValue( MainConfigNames::LanguageCode, 'fr' );
+		// Let the pages of these tests (see PAGE) define calculators.
+		$this->overrideConfigValue( 'MedicalCalculatorsNamespaces', [ NS_USER ] );
 	}
 
 	/**

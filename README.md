@@ -211,8 +211,8 @@ its identifier stays free and the API does not serve it.
 outside of the wiki.
 
 - `api.php?action=medicalcalculator` lists the calculators of the wiki
-  (identifier and defining page). With ApprovedRevs, only those whose page
-  has an approved revision.
+  (identifier and defining page). When ApprovedRevs manages the page, only if
+  it has an approved revision.
 - `api.php?action=medicalcalculator&id=<identifier>` returns the definition
   as validated when the page was saved (inputs, formulas, interpretation,
   embedded tests), with the page, the revision it comes from and whether
