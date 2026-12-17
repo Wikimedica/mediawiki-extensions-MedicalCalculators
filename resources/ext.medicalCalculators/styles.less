@@ -272,8 +272,12 @@
 		display: none;
 	}
 
+	// What only serves on a screen: the unit preferences button, the buttons
+	// that add and remove rows, the notice about JavaScript.
 	@media print {
-		&-system,
+		&-settings,
+		&-repeat-add,
+		&-repeat-remove,
 		&-nojs {
 			display: none;
 		}

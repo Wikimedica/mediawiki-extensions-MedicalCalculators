@@ -35,7 +35,38 @@ function getUnitSystem() {
  */
 function setUnitSystem( system ) {
 	mw.cookie.set( SYSTEM_COOKIE, system, { expires: SYSTEM_COOKIE_DAYS * 86400 } );
+	forgetRemovedInstances();
 	instances.forEach( ( instance ) => instance.applyUnitSystem( system ) );
+}
+
+/**
+ * Let go of the calculators that are no longer in the page: a live preview
+ * replaces the content, and with it every calculator, each time it runs.
+ */
+function forgetRemovedInstances() {
+	for ( let i = instances.length - 1; i >= 0; i-- ) {
+		if ( !instances[ i ].root.isConnected ) {
+			instances.splice( i, 1 );
+		}
+	}
+}
+
+/**
+ * Show a calculator as out of order: its controls are disabled and the
+ * reader is told why nothing happens.
+ *
+ * @param {HTMLElement} root Element with the ext-medcalc class.
+ */
+function disableRoot( root ) {
+	root.classList.add( 'ext-medcalc--disabled' );
+	root.querySelectorAll( 'input, select, button' ).forEach( ( control ) => {
+		control.disabled = true;
+	} );
+	const status = root.querySelector( '.ext-medcalc-status' );
+	if ( status ) {
+		status.textContent = mw.msg( 'medicalcalculators-self-test-failed' );
+		status.hidden = false;
+	}
 }
 
 /** @type {HTMLDialogElement|null} The unit preferences dialog, shared by the calculators of the page. */
@@ -88,9 +119,13 @@ function buildSettingsDialog() {
 	dialog.appendChild( actions );
 
 	dialog.addEventListener( 'change', ( event ) => setUnitSystem( event.target.value ) );
-	// A click on the backdrop lands on the dialog element itself.
+	// A click on the backdrop lands on the dialog element itself, but so
+	// does one in the padding of the box: only a click outside the box closes.
 	dialog.addEventListener( 'click', ( event ) => {
-		if ( event.target === dialog ) {
+		const box = dialog.getBoundingClientRect();
+		const outside = event.clientX < box.left || event.clientX > box.right ||
+			event.clientY < box.top || event.clientY > box.bottom;
+		if ( event.target === dialog && outside ) {
 			dialog.close();
 		}
 	} );
@@ -252,6 +287,7 @@ class CalculatorWidget {
 		}
 
 		root.classList.add( 'ext-medcalc--ready' );
+		forgetRemovedInstances();
 		instances.push( this );
 		this.update();
 	}
@@ -315,12 +351,7 @@ class CalculatorWidget {
 	}
 
 	disable() {
-		this.root.classList.add( 'ext-medcalc--disabled' );
-		this.root.querySelectorAll( 'input, select, button' ).forEach( ( control ) => {
-			control.disabled = true;
-		} );
-		this.status.textContent = mw.msg( 'medicalcalculators-self-test-failed' );
-		this.status.hidden = false;
+		disableRoot( this.root );
 	}
 
 	/**
@@ -506,6 +537,8 @@ function init( $content ) {
 				// eslint-disable-next-line no-new
 				new CalculatorWidget( root );
 			} catch ( e ) {
+				// Without this the calculator would look usable and never answer.
+				disableRoot( root );
 				mw.log.error( 'MedicalCalculators: ' + e.message );
 			}
 		}
