@@ -221,8 +221,9 @@ outside of the wiki.
 When the ApprovedRevs extension manages the page, the definition is the one
 of the approved revision, never of a later unreviewed edit; a page without
 an approved revision gets the error `notapproved`. Texts are the wikitext
-the author wrote, without the references: the rendered page and its raw
-wikitext are available from `action=parse` and `action=query`. Reading
+the author wrote, `<ref>` tags included, whichever way the definition is
+written: the rendered page and its raw wikitext are available from
+`action=parse` and `action=query`. Reading
 follows the read permission of the page.
 
 ## Not there yet

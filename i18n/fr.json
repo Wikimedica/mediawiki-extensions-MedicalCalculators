@@ -66,7 +66,7 @@
 	"medicalcalculators-error-test-failed": "Test $1 : « $2 » devrait valoir $3, mais le calcul donne $4.",
 	"medicalcalculators-error-test-no-result": "Test $1 : « $2 » devrait valoir $3, mais le calcul ne donne aucun résultat.",
 	"apihelp-medicalcalculator-summary": "Renvoie la définition d'un calculateur médical, ou la liste des calculateurs du wiki.",
-	"apihelp-medicalcalculator-extended-description": "La définition est celle qui a été validée à l'enregistrement de la page : entrées, formules, interprétation et tests. Si la page est soumise à l'approbation des révisions, c'est la définition de la révision approuvée qui est renvoyée. Les textes sont le wikitexte de l'auteur, sans les références ; le rendu de la page s'obtient avec <kbd>action=parse</kbd>.",
+	"apihelp-medicalcalculator-extended-description": "La définition est celle qui a été validée à l'enregistrement de la page : entrées, formules, interprétation et tests. Si la page est soumise à l'approbation des révisions, c'est la définition de la révision approuvée qui est renvoyée. Les textes sont le wikitexte de l'auteur, balises <code>&lt;ref&gt;</code> comprises ; le rendu de la page s'obtient avec <kbd>action=parse</kbd>.",
 	"apihelp-medicalcalculator-param-id": "Identifiant du calculateur. S'il est omis, la liste des calculateurs est renvoyée.",
 	"apihelp-medicalcalculator-example-list": "Lister les calculateurs du wiki",
 	"apihelp-medicalcalculator-example-id": "Obtenir la définition du calculateur <kbd>cha2ds2-vasc</kbd>",

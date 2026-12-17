@@ -120,7 +120,9 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 		$parameters = [];
 		$position = 0;
 		foreach ( $args as $arg ) {
-			$text = trim( $frame->expand( $arg ) );
+			// Extension tags such as <ref> stay as the author wrote them:
+			// see getTemplateArguments().
+			$text = trim( $frame->expand( $arg, PPFrame::NO_TAGS ) );
 			if ( $text === '' ) {
 				continue;
 			}
@@ -137,7 +139,7 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 		// template it is in and the definition comes from that template's caller.
 		$origin = $frame->getTitle();
 		if ( !$parameters ) {
-			$parameters = $frame->getArguments();
+			$parameters = self::getTemplateArguments( $frame );
 			if ( $frame instanceof PPTemplateFrame_Hash && $frame->parent ) {
 				$origin = $frame->parent->getTitle();
 			}
@@ -151,6 +153,34 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 			'noparse' => true,
 			'isHTML' => true,
 		];
+	}
+
+	/**
+	 * The arguments of the template the function stands for.
+	 *
+	 * Like PPFrame::getArguments(), except that extension tags are left as
+	 * the author wrote them instead of being run and replaced by strip
+	 * markers. A <ref> in a text is thus still a <ref> in the definition:
+	 * it is rendered with the text it is in, exactly as when the definition
+	 * is written in JSON, and the API serves it with the rest of the text.
+	 *
+	 * @param PPFrame $frame
+	 * @return string[]
+	 */
+	private static function getTemplateArguments( PPFrame $frame ): array {
+		if ( !$frame instanceof PPTemplateFrame_Hash || !$frame->parent ) {
+			return $frame->getArguments();
+		}
+		$flags = PPFrame::STRIP_COMMENTS | PPFrame::NO_TAGS;
+		$arguments = [];
+		foreach ( $frame->numberedArgs as $name => $node ) {
+			$arguments[$name] = $frame->parent->expand( $node, $flags );
+		}
+		// Named arguments are trimmed and have the last word, as in the parser.
+		foreach ( $frame->namedArgs as $name => $node ) {
+			$arguments[$name] = trim( $frame->parent->expand( $node, $flags ) );
+		}
+		return $arguments;
 	}
 
 	/**
@@ -284,9 +314,10 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 	/**
 	 * A definition as it can be kept beyond this parse.
 	 *
-	 * Texts that come from template arguments hold strip markers where an
-	 * extension tag such as <ref> stood. They mean nothing outside of this
-	 * parse: they are removed, and so are the texts left empty.
+	 * Extension tags such as <ref> are kept as written. A text may still
+	 * hold strip markers, where a parser function such as {{#tag:}} ran in
+	 * a template argument. They mean nothing outside of this parse: they
+	 * are removed, and so are the texts left empty.
 	 *
 	 * @param Parser $parser
 	 * @param array $value
