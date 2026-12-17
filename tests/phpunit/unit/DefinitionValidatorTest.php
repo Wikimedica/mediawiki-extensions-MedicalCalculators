@@ -462,4 +462,23 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$broken['outputs'][0]['ranges'][1] = [ 'max' => 390, 'label' => [ 'fr' => 'x' ] ];
 		$this->assertNotContains( 'range-order', $this->errorCodes( $broken ) );
 	}
+
+	public function testDecimalCommaIsRefused() {
+		$definition = self::load( 'qtc-bazett' );
+
+		// Would be read as "qt * 0 rounded to 5 decimals".
+		$broken = $definition;
+		$broken['outputs'][0]['formula'] = 'round(qt * 0,5)';
+		$this->assertContains(
+			[ 'decimal-comma', 'output1', 'round(qt * 0,5)', '0,5' ],
+			$this->validate( $broken )[1]
+		);
+
+		$fine = $definition;
+		// A name that ends with a digit, a decimal number, a space after the comma.
+		foreach ( [ 'round(qt / sqrt(60 / hr),1)', 'max(qt, 0.5,1)', 'max(0, 5 * qt)' ] as $formula ) {
+			$fine['outputs'][0]['formula'] = $formula;
+			$this->assertNotContains( 'decimal-comma', $this->errorCodes( $fine ), $formula );
+		}
+	}
 }

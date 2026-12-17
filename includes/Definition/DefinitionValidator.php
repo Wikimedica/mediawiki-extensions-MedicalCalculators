@@ -744,6 +744,15 @@ class DefinitionValidator {
 			$this->errors[] = [ 'expression-too-long', $where, (string)self::MAX_EXPRESSION_LENGTH ];
 			return false;
 		}
+		// The comma separates the arguments of a function and the decimal
+		// separator is the point. "round(x * 0,5)", written with a French
+		// decimal comma, would otherwise be accepted and mean "x * 0 rounded
+		// to 5 decimals". Two arguments take a space: "max(0, 5)". The digits
+		// that end a name ("max(sbp2,1)") or a decimal number are left alone.
+		if ( preg_match( '/(?<![a-z0-9_.])\d+,\d+/', $expression, $match ) ) {
+			$this->errors[] = [ 'decimal-comma', $where, $expression, $match[0] ];
+			return false;
+		}
 		try {
 			$tree = $this->parser->parse( $expression );
 		} catch ( ExpressionException $e ) {
