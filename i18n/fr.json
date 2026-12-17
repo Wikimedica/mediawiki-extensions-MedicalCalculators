@@ -53,6 +53,8 @@
 	"medicalcalculators-error-zero-points-used": "$1 : la case à cocher « $2 » vaut 0 point, mais $3 s'en sert dans une expression où elle vaudrait 0 cochée ou non. Donnez-lui des points non nuls (1 pour un simple oui/non).",
 	"medicalcalculators-error-no-points": "$1 : une sortie sans formule additionne les points des entrées à cocher ou à choix, mais le calculateur n'en a aucune.",
 	"medicalcalculators-error-no-visible-output": "Toutes les sorties sont masquées : au moins une doit être affichée.",
+	"medicalcalculators-error-range-open-end": "$1 : le dernier intervalle ne doit pas avoir de borne (max ou below), sinon une valeur qui la dépasse ne recevrait aucune interprétation.",
+	"medicalcalculators-error-range-order": "$1 : la borne $2 ne dépasse pas celle de l'intervalle précédent ($3), donc cet intervalle ne s'appliquerait jamais. Placez les intervalles en ordre croissant.",
 	"medicalcalculators-error-range-bounds": "$1 : un intervalle ne peut avoir qu'une seule borne (max ou below).",
 	"medicalcalculators-error-range-unbounded": "$1 : seul le dernier intervalle peut être sans borne.",
 	"medicalcalculators-error-test-input": "Test $1 : « $2 » n'est pas une entrée du calculateur.",

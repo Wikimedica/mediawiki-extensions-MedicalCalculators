@@ -441,4 +441,25 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$fine['inputs'][0]['points'] = 0;
 		$this->assertNotContains( 'zero-points-used', $this->errorCodes( $fine ) );
 	}
+
+	public function testRangesCoverEveryValueInOrder() {
+		$definition = self::load( 'qtc-bazett' );
+
+		// Without the last, unbounded range a value past 500 has no interpretation.
+		$broken = $definition;
+		array_pop( $broken['outputs'][0]['ranges'] );
+		$this->assertContains( [ 'range-open-end', 'output1_range3' ], $this->validate( $broken )[1] );
+
+		// A range after a larger bound never applies.
+		$broken = $definition;
+		$broken['outputs'][0]['ranges'][1] = [ 'below' => 380, 'label' => [ 'fr' => 'x' ] ];
+		$this->assertContains( [ 'range-order', 'output1_range2', '380', '390' ], $this->validate( $broken )[1] );
+
+		// "max 390" then "below 390" is empty, "below 390" then "max 390" is not.
+		$broken['outputs'][0]['ranges'][1]['below'] = 390;
+		$this->assertContains( 'range-order', $this->errorCodes( $broken ) );
+		$broken['outputs'][0]['ranges'][0] = [ 'below' => 390, 'label' => [ 'fr' => 'x' ] ];
+		$broken['outputs'][0]['ranges'][1] = [ 'max' => 390, 'label' => [ 'fr' => 'x' ] ];
+		$this->assertNotContains( 'range-order', $this->errorCodes( $broken ) );
+	}
 }

@@ -53,6 +53,8 @@
 	"medicalcalculators-error-zero-points-used": "Error in a calculator definition.\n* $1 - place of the checkbox (for example input2)\n* $2 - name of the checkbox\n* $3 - place of the first expression that uses it (for example output1)",
 	"medicalcalculators-error-no-points": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-no-visible-output": "Error in a calculator definition.",
+	"medicalcalculators-error-range-open-end": "Error in a calculator definition.\n* $1 - place in the definition (for example output1_range3 or input2_band4)",
+	"medicalcalculators-error-range-order": "Error in a calculator definition.\n* $1 - place in the definition (for example output1_range3 or input2_band4)\n* $2 - bound of this range\n* $3 - bound of the range before it",
 	"medicalcalculators-error-range-bounds": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-range-unbounded": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-test-input": "Error in a calculator definition.\n* $1 - number of the test\n* $2 - name of the input or output",

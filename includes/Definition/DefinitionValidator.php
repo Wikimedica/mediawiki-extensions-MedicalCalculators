@@ -322,6 +322,7 @@ class DefinitionValidator {
 			$this->number( $normalisedBand, $band, $bandWhere, 'points', true );
 			$normalised['bands'][] = $normalisedBand;
 		}
+		$this->thresholds( $where . '_band', $bands );
 
 		$pointsName = $normalised['name'] . self::POINTS_SUFFIX;
 		if ( $normalised['name'] !== '' ) {
@@ -508,9 +509,50 @@ class DefinitionValidator {
 				}
 				$normalised['ranges'][] = $this->range( $rangeWhere, $range, $boundScope, $k === count( $ranges ) - 1 );
 			}
+			$this->thresholds( $where . '_range', $ranges );
 		}
 
 		return $normalised;
+	}
+
+	/**
+	 * Check that a list of ranges (or of bands) leaves no value out and
+	 * hides none of its items. The first item whose bound holds is the one
+	 * that applies, so:
+	 * - the last one must have no bound, or a value past it would get no
+	 *   interpretation at all, silently;
+	 * - bounds must increase, or an item placed after a larger bound could
+	 *   never apply.
+	 * Only bounds written as numbers can be compared, and only with the
+	 * item right before: what an expression is worth is not known here.
+	 *
+	 * @param string $prefix Place of the items, without their number
+	 * @param array $items The items as written in the definition
+	 */
+	private function thresholds( string $prefix, array $items ): void {
+		$previous = null;
+		foreach ( $items as $k => $item ) {
+			$key = is_array( $item ) ? ( isset( $item['max'] ) ? 'max' : ( isset( $item['below'] ) ? 'below' : null ) ) : null;
+			$where = $prefix . ( $k + 1 );
+			if ( $key !== null && $k === count( $items ) - 1 ) {
+				$this->errors[] = [ 'range-open-end', $where ];
+			}
+			if ( $key === null || !self::isNumber( $item[$key] ) || isset( $item['max'], $item['below'] ) ) {
+				$previous = null;
+				continue;
+			}
+			$bound = (float)$item[$key];
+			if ( $previous !== null ) {
+				[ $previousKey, $previousBound ] = $previous;
+				// "below 5" then "max 5" still leaves the value 5 to the second.
+				$empty = $bound < $previousBound
+					|| ( $bound == $previousBound && !( $previousKey === 'below' && $key === 'max' ) );
+				if ( $empty ) {
+					$this->errors[] = [ 'range-order', $where, self::describe( $item[$key] ), self::describe( $items[$k - 1][$previousKey] ) ];
+				}
+			}
+			$previous = [ $key, $bound ];
+		}
 	}
 
 	private function range( string $where, array $range, array $scope, bool $isLast ): array {
