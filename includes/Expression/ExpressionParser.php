@@ -187,6 +187,13 @@ class ExpressionParser {
 
 			// Numbers use a decimal point: the comma separates function arguments.
 			if ( preg_match( '/\G(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/', $expression, $match, 0, $offset ) ) {
+				// A number too large to be stored ("1e999") would be infinite.
+				if ( !is_finite( (float)$match[0] ) ) {
+					throw new ExpressionException(
+						ExpressionException::SYNTAX,
+						'number too large at position ' . ( $offset + 1 )
+					);
+				}
 				$tokens[] = [ 'num', (float)$match[0], $offset ];
 				$offset += strlen( $match[0] );
 				continue;

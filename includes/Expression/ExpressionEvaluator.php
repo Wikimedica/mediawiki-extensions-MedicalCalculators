@@ -200,7 +200,8 @@ class ExpressionEvaluator {
 				if ( $decimals < 0 || $decimals > self::MAX_DECIMALS || floor( $decimals ) != $decimals ) {
 					throw new ExpressionException( ExpressionException::DOMAIN, 'invalid number of decimals' );
 				}
-				return self::round( $x, (int)$decimals );
+				// Scaling a huge value by its decimals can overflow.
+				return $this->finite( self::round( $x, (int)$decimals ) );
 			case 'phi':
 				return self::phi( $x );
 			case 'date':

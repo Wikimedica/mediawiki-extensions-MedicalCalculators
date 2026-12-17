@@ -89,6 +89,10 @@ function tokenize( expression ) {
 		NUMBER_PATTERN.lastIndex = offset;
 		let match = NUMBER_PATTERN.exec( expression );
 		if ( match ) {
+			// A number too large to be stored ("1e999") would be infinite.
+			if ( !Number.isFinite( parseFloat( match[ 0 ] ) ) ) {
+				throw new ExpressionError( 'syntax', 'number too large at position ' + ( offset + 1 ) );
+			}
 			tokens.push( [ 'num', parseFloat( match[ 0 ] ), offset ] );
 			offset += match[ 0 ].length;
 			continue;
@@ -723,7 +727,8 @@ function evaluateCall( name, args, variables ) {
 			if ( decimals < 0 || decimals > MAX_DECIMALS || Math.floor( decimals ) !== decimals ) {
 				throw new ExpressionError( 'domain', 'invalid number of decimals' );
 			}
-			return round( x, decimals );
+			// Scaling a huge value by its decimals can overflow.
+			return finite( round( x, decimals ) );
 		}
 		case 'phi':
 			return phi( x );
