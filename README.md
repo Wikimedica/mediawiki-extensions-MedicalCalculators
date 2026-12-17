@@ -4,8 +4,6 @@ Interactive clinical tools for MediaWiki: calculators, scores, scales and
 decision rules, described by a versioned JSON schema, rendered in articles
 and computed in the reader's browser.
 
-Status: early development (0.1). The schema is not frozen yet.
-
 ## Writing a calculator
 
 Authors fill in the parameters of one generic wrapper template; there is no
