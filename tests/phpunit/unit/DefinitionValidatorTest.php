@@ -415,4 +415,15 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$definition['outputs'][2]['inline'] = 'yes';
 		$this->assertContains( [ 'invalid', 'output3', 'inline' ], $this->validate( $definition )[1] );
 	}
+
+	public function testNameInheritedByJavaScriptObjectsIsReserved() {
+		$broken = self::load( 'qtc-bazett' );
+		$broken['inputs'][0]['name'] = 'constructor';
+		$this->assertContains( [ 'name', 'input1', 'constructor' ], $this->validate( $broken )[1] );
+
+		$broken = self::load( 'bp-average' );
+		$broken['inputs'][0]['repeat'] = 'constructor';
+		$broken['inputs'][1]['repeat'] = 'constructor';
+		$this->assertContains( [ 'invalid', 'input1', 'repeat' ], $this->validate( $broken )[1] );
+	}
 }

@@ -41,7 +41,7 @@
 	"medicalcalculators-error-id": "L'identifiant « $1 » est invalide : utilisez des lettres minuscules sans accent, des chiffres et des traits d'union (50 caractères au plus).",
 	"medicalcalculators-error-duplicate-id": "L'identifiant « $1 » est défini plus d'une fois dans cette page.",
 	"medicalcalculators-error-id-taken": "L'identifiant « $1 » est déjà celui d'un calculateur défini dans la page « $2 ». Un identifiant désigne un seul calculateur sur tout le wiki ; pour afficher ce calculateur ici, utilisez une inclusion.",
-	"medicalcalculators-error-name": "$1 : « $2 » n'est pas un nom de variable valide. Utilisez des lettres minuscules sans accent, des chiffres et des tirets bas, en commençant par une lettre; les noms de fonctions et les mots and, or, not, true, false et today sont réservés.",
+	"medicalcalculators-error-name": "$1 : « $2 » n'est pas un nom de variable valide. Utilisez des lettres minuscules sans accent, des chiffres et des tirets bas, en commençant par une lettre; les noms de fonctions et les mots and, or, not, true, false, today et constructor sont réservés.",
 	"medicalcalculators-error-duplicate-name": "$1 : le nom « $2 » est déjà utilisé par une autre entrée ou sortie.",
 	"medicalcalculators-error-text-language": "$1 : « $2 » doit être fourni dans la langue du wiki ($3).",
 	"medicalcalculators-error-options": "$1 : une entrée à choix requiert au moins deux options.",

@@ -70,6 +70,22 @@ class ExpressionParser {
 	/** Words that cannot be used as variable names. */
 	public const KEYWORDS = [ 'and', 'or', 'not', 'true', 'false' ];
 
+	/**
+	 * Names that are not part of the language but cannot name a variable or
+	 * a group of repeated inputs either.
+	 *
+	 * In the browser, definitions and values are plain JavaScript objects
+	 * keyed by these names, and every object inherits a "constructor"
+	 * property. An input of that name left out of a test would be read as
+	 * that inherited function instead of as missing: a checkbox counted as
+	 * ticked, a group of rows that cannot be built. PHP has no such
+	 * property, so the definition would be accepted when the page is saved
+	 * and then fail its tests in every browser. It is the only inherited
+	 * property a name could collide with: the others have a capital letter
+	 * or start with an underscore, which names cannot.
+	 */
+	public const RESERVED_NAMES = [ 'constructor' ];
+
 	/** @var array[] Tokens as [ type, value, offset ]. */
 	private array $tokens = [];
 
@@ -105,13 +121,14 @@ class ExpressionParser {
 
 	/**
 	 * Whether a word may be used as a variable name: lowercase ASCII letters,
-	 * digits and underscores, starting with a letter, and neither a keyword
-	 * nor a function name.
+	 * digits and underscores, starting with a letter, and neither a keyword,
+	 * a function name nor a reserved name.
 	 */
 	public static function isValidVariableName( string $name ): bool {
 		return preg_match( '/^[a-z][a-z0-9_]*$/', $name ) === 1
 			&& $name !== self::TODAY
 			&& !in_array( $name, self::KEYWORDS, true )
+			&& !in_array( $name, self::RESERVED_NAMES, true )
 			&& !isset( self::FUNCTIONS[$name] );
 	}
 
