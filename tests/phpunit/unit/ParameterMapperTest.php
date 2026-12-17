@@ -261,4 +261,18 @@ class ParameterMapperTest extends MediaWikiUnitTestCase {
 			array_map( static fn ( $i ) => "input{$i}_name", range( 1, 9 ) ), 'x'
 		) ) );
 	}
+
+	public function testLanguageCodeWithHyphen() {
+		[ $definition, $errors ] = ( new ParameterMapper( 'pt-br' ) )->map( [
+			'title_pt-br' => 'T',
+			'input1_label_pt-br' => 'A',
+			'input1_option1_label_zh-hans' => 'B',
+			'output1_range1_label_pt-br' => 'C',
+		] );
+		$this->assertSame( [], $errors );
+		$this->assertSame( [ 'pt-br' => 'T' ], $definition['title'] );
+		$this->assertSame( [ 'pt-br' => 'A' ], $definition['inputs'][0]['label'] );
+		$this->assertSame( [ 'zh-hans' => 'B' ], $definition['inputs'][0]['options'][0]['label'] );
+		$this->assertSame( [ 'pt-br' => 'C' ], $definition['outputs'][0]['ranges'][0]['label'] );
+	}
 }

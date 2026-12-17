@@ -35,6 +35,9 @@ class DefinitionValidator {
 	/** The identifier must fit, with its prefix, in the name of a page property (60 bytes). */
 	private const ID_MAX_LENGTH = 50;
 
+	/** A language code as MediaWiki writes them: "fr", "pt-br", "zh-hans". */
+	private const LANGUAGE_PATTERN = '/^[a-z]{2,3}(?:-[a-z0-9]+)*$/';
+
 	/**
 	 * Upper bounds of a definition. Every test is run on every formula each
 	 * time a page is parsed, so the work grows with their product: without
@@ -832,7 +835,7 @@ class DefinitionValidator {
 
 		$valid = is_array( $text ) && $text;
 		foreach ( $valid ? $text : [] as $language => $string ) {
-			if ( !is_string( $language ) || !preg_match( '/^[a-z]{2,3}$/', $language )
+			if ( !is_string( $language ) || !preg_match( self::LANGUAGE_PATTERN, $language )
 				|| !is_string( $string ) || trim( $string ) === ''
 			) {
 				$valid = false;

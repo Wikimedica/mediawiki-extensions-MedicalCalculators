@@ -56,7 +56,7 @@ class ParameterMapper {
 	];
 
 	/** Language code every text parameter ends with (title_fr, input1_label_en…). */
-	private const LANGUAGE_SUFFIX = '_([a-z]{2,3})';
+	private const LANGUAGE_SUFFIX = '_([a-z]{2,3}(?:-[a-z0-9]+)*)';
 
 	/** Text parameters written without their language code. */
 	private const TEXT_WITHOUT_LANGUAGE =

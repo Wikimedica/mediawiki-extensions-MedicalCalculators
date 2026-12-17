@@ -481,4 +481,9 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 			$this->assertNotContains( 'decimal-comma', $this->errorCodes( $fine ), $formula );
 		}
 	}
+
+	public function testLanguageCodeWithHyphen() {
+		$json = str_replace( '"fr":', '"pt-br":', file_get_contents( self::FIXTURES . '/qtc-bazett.json' ) );
+		$this->assertSame( [], ( new DefinitionValidator( 'pt-br' ) )->validate( json_decode( $json, true ) )[1] );
+	}
 }
