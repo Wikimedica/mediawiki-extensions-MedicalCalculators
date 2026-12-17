@@ -6,7 +6,7 @@
 		"en": "Corrected QT (Bazett)"
 	},
 	"notes": {
-		"fr": "* Ne pas appliquer de correction si le rythme est de 60 bpm.\n* La formule de Bazett surcorrige sous 60/min et sous-corrige au-delà de 100/min."
+		"fr": "* Ne pas appliquer de correction si le rythme est de 60 bpm.\n* La formule de Bazett sous-corrige sous 60/min et surcorrige au-delà de 100/min."
 	},
 	"inputs": [
 		{
