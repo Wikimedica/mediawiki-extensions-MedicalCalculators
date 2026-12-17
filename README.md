@@ -215,6 +215,12 @@ outside of the wiki.
   as validated when the page was saved (inputs, formulas, interpretation,
   embedded tests), with the page, the revision it comes from and whether
   that revision is an approved one.
+- `api.php?action=medicalcalculator&schema=1` returns the JSON Schema of the
+  definitions, `docs/schema-v1.json` as the wiki holds it, and nothing else.
+
+The list and the definitions also give `version`, the version of the
+extension: a program that runs a copy of the engine compares it to the one
+its copy comes from.
 
 When the ApprovedRevs extension manages the page, the definition is the one
 of the approved revision, never of a later unreviewed edit; a page without
@@ -248,6 +254,23 @@ if ( calculator.runTests().length === 0 ) {
 - Formulas that use the date of the day need it as `today`.
 - An output that misses a value has `value: null` and an `error` code
   (`missing-value`): show nothing rather than a number.
+
+### Versions
+
+The `schema` field of a definition is the version of its format. Within a
+version, the format only grows: a new extension may add optional fields and
+functions, but never changes the meaning of a field, removes one or makes one
+required; that would be a new version. So:
+
+- Take `engine.js`, `expression.js` and the schema from the same version of
+  the extension, and update them together.
+- A definition written for a newer extension can use what an older copy does
+  not know: the schema refuses the field, a formula does not parse (the
+  constructor of `Calculator` throws an `ExpressionError`) or a test fails.
+  Set that calculator aside, keep the others, and update the copy;
+  `version` in the responses of the API tells when.
+- A definition whose `schema` is a version you do not know is set aside the
+  same way.
 
 ## Not there yet
 

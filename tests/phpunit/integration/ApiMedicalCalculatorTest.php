@@ -67,6 +67,40 @@ class ApiMedicalCalculatorTest extends ApiTestCase {
 		$this->assertEquals( [ 'criteria' => 0 ], $result['definition']['tests'][0]['expect'] );
 	}
 
+	/**
+	 * Programs that run a copy of the engine compare its version to the one
+	 * of the wiki.
+	 */
+	public function testVersion() {
+		$this->save( self::PAGE, self::wikitext( 'api-test' ) );
+		$version = json_decode( file_get_contents( __DIR__ . '/../../../extension.json' ), true )['version'];
+
+		foreach ( [ [], [ 'id' => 'api-test' ] ] as $params ) {
+			[ $data ] = $this->doApiRequest( [ 'action' => 'medicalcalculator' ] + $params );
+			$this->assertSame( $version, $data['medicalcalculator']['version'] );
+		}
+	}
+
+	/**
+	 * The schema is the file of the extension, unchanged.
+	 */
+	public function testSchema() {
+		[ $data ] = $this->doApiRequest( [ 'action' => 'medicalcalculator', 'schema' => '1' ] );
+		$this->assertSame( file_get_contents( __DIR__ . '/../../../docs/schema-v1.json' ), $data['text'] );
+		$this->assertSame( 'application/schema+json', $data['mime'] );
+		$this->assertArrayNotHasKey( 'medicalcalculator', $data );
+	}
+
+	public function testUnknownSchemaVersion() {
+		$this->expectException( ApiUsageException::class );
+		$this->doApiRequest( [ 'action' => 'medicalcalculator', 'schema' => '2' ] );
+	}
+
+	public function testSchemaAndIdTogether() {
+		$this->expectException( ApiUsageException::class );
+		$this->doApiRequest( [ 'action' => 'medicalcalculator', 'schema' => '1', 'id' => 'api-test' ] );
+	}
+
 	public function testList() {
 		$this->save( self::PAGE, self::wikitext( 'api-test' ) );
 		// Transcluding a calculator does not define it.

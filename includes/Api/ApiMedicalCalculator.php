@@ -4,6 +4,7 @@ namespace MediaWiki\Extension\MedicalCalculators\Api;
 
 use ApprovedRevs;
 use MediaWiki\Api\ApiBase;
+use MediaWiki\Api\ApiFormatRaw;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Api\ApiResult;
 use MediaWiki\Extension\MedicalCalculators\CalculatorLookup;
@@ -26,6 +27,12 @@ use Wikimedia\Rdbms\IConnectionProvider;
  * formulas, interpretation and embedded tests. Its texts are the wikitext
  * the author wrote, without the references; the rendered page is available
  * from action=parse. Without "id", the list of the calculators of the wiki.
+ * Both carry the version of the extension, which programs that run copies
+ * of its engine compare to theirs.
+ *
+ * With "schema", the JSON Schema of the definitions, as the file the
+ * extension holds (docs/schema-v<version>.json), and nothing else: the
+ * schema the wiki that serves the definitions validates against.
  *
  * When the ApprovedRevs extension manages the page, the definition served is
  * the one of the approved revision, never of a later unreviewed edit.
@@ -48,9 +55,46 @@ class ApiMedicalCalculator extends ApiBase {
 
 	/** @inheritDoc */
 	public function execute() {
-		$id = $this->extractRequestParams()['id'];
-		$result = $id === null ? $this->getList() : $this->getCalculator( $id );
+		$params = $this->extractRequestParams();
+		$this->requireMaxOneParameter( $params, 'id', 'schema' );
+		if ( $params['schema'] !== null ) {
+			// Printed as it is by the raw printer (see getCustomPrinter()).
+			$this->getResult()->addValue( null, 'text', $this->getSchema( (int)$params['schema'] ) );
+			$this->getResult()->addValue( null, 'mime', 'application/schema+json' );
+			return;
+		}
+
+		$result = $params['id'] === null ? $this->getList() : $this->getCalculator( $params['id'] );
+		$result['version'] = ExtensionRegistry::getInstance()->getAllThings()['MedicalCalculators']['version'];
 		$this->getResult()->addValue( null, $this->getModuleName(), $result );
+	}
+
+	/**
+	 * The schema is printed as the file is, rather than through ApiResult:
+	 * the formats of the API would turn its empty objects into lists, and
+	 * formatversion=1 would drop its false values.
+	 *
+	 * @return ApiFormatRaw|null
+	 */
+	public function getCustomPrinter() {
+		if ( $this->getMain()->getVal( 'schema' ) === null ) {
+			return null;
+		}
+		$printer = new ApiFormatRaw( $this->getMain(), $this->getMain()->createPrinterByName( 'json' ) );
+		$printer->setFailWithHTTPError( true );
+		return $printer;
+	}
+
+	/**
+	 * @param int $version
+	 * @return string The JSON Schema of this version of the definitions.
+	 */
+	private function getSchema( int $version ): string {
+		$schema = file_get_contents( dirname( __DIR__, 2 ) . "/docs/schema-v$version.json" );
+		if ( $schema === false ) {
+			$this->dieWithError( [ 'apierror-medicalcalculators-noschema' ], 'noschema' );
+		}
+		return $schema;
 	}
 
 	/**
@@ -194,6 +238,10 @@ class ApiMedicalCalculator extends ApiBase {
 			'id' => [
 				ParamValidator::PARAM_TYPE => 'string',
 			],
+			'schema' => [
+				// The versions of the definitions the extension reads.
+				ParamValidator::PARAM_TYPE => [ '1' ],
+			],
 		];
 	}
 
@@ -202,6 +250,7 @@ class ApiMedicalCalculator extends ApiBase {
 		return [
 			'action=medicalcalculator' => 'apihelp-medicalcalculator-example-list',
 			'action=medicalcalculator&id=cha2ds2-vasc' => 'apihelp-medicalcalculator-example-id',
+			'action=medicalcalculator&schema=1' => 'apihelp-medicalcalculator-example-schema',
 		];
 	}
 }
