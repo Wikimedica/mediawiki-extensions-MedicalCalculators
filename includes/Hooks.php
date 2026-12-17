@@ -334,7 +334,8 @@ class Hooks implements ParserFirstCallInitHook, ParserBeforeInternalParseHook, M
 
 		return Html::errorBox(
 			Html::rawElement( 'ul', [], $items ),
-			$heading->escaped(),
+			// Not escaped() : errorBox() escapes its heading itself.
+			$heading->text(),
 			'ext-medcalc-errors'
 		);
 	}
