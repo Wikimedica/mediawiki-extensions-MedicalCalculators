@@ -68,7 +68,7 @@ class Calculator {
 				visible[ input.name ] = true;
 				return;
 			}
-			let value = inputVariables[ input.name ];
+			let value = Calculator.toPoints( input, inputVariables[ input.name ] );
 			if ( value === undefined ) {
 				value = null;
 			}
@@ -137,12 +137,34 @@ class Calculator {
 				if ( filled ) {
 					inputs.forEach( ( input ) => {
 						const value = read( input, row );
-						rows[ input.name ].push( input.type === 'boolean' ? Number( value ) : value );
+						rows[ input.name ].push(
+							input.type === 'boolean' ? Number( Calculator.toPoints( input, value ) ) : value
+						);
 					} );
 				}
 			}
 		} );
 		return rows;
+	}
+
+	/**
+	 * The value of a checkbox: true is worth the points of the checkbox,
+	 * false nothing, and a checkbox left out is not ticked. Any other value
+	 * is returned as it is: the browser already gives the points of a ticked
+	 * checkbox.
+	 *
+	 * @param {Object} input
+	 * @param {*} value
+	 * @return {*}
+	 */
+	static toPoints( input, value ) {
+		if ( input.type !== 'boolean' ) {
+			return value;
+		}
+		if ( value === undefined || value === null || value === false ) {
+			return 0;
+		}
+		return value === true ? input.points : value;
 	}
 
 	/**
@@ -164,12 +186,18 @@ class Calculator {
 	}
 
 	/**
-	 * Turn the input values of a test case into variables.
+	 * Turn plain input values into the variables compute() takes.
 	 *
-	 * @param {Object} inputs Input name => number.
+	 * This is how a program outside the wiki gives values, and how the
+	 * embedded tests do: a checkbox as true or 1 (ticked) and false or 0, a
+	 * choice as the points of the selected option, a number in its canonical
+	 * unit, a date as YYYY-MM-DD or a day number. A checkbox left out is not
+	 * ticked; anything else left out has no value.
+	 *
+	 * @param {Object} inputs Input name => value.
 	 * @return {Object} Input name => number|null.
 	 */
-	getVariablesForTest( inputs ) {
+	getVariables( inputs ) {
 		const variables = {};
 		this.definition.inputs.forEach( ( input ) => {
 			const value = inputs[ input.name ];
@@ -187,9 +215,19 @@ class Calculator {
 				variables[ input.name ] = Calculator.toNumber( value );
 			}
 		} );
-		// The day the test is deemed to run on.
+		// The date of the day, for the formulas that use it: the caller gives
+		// it, and a test the day it is deemed to run on.
 		variables.today = Calculator.toNumber( inputs.today );
 		return variables;
+	}
+
+	/**
+	 * @deprecated Since 0.5.1; use getVariables().
+	 * @param {Object} inputs
+	 * @return {Object}
+	 */
+	getVariablesForTest( inputs ) {
+		return this.getVariables( inputs );
 	}
 
 	/**
@@ -207,7 +245,10 @@ class Calculator {
 	}
 
 	/**
-	 * @param {Object} inputVariables One entry per input, null when it has no value.
+	 * @param {Object} inputVariables One entry per input, null when it has no
+	 *   value; see getVariables() to build it from plain values. A checkbox is
+	 *   worth its points when ticked and 0 otherwise; true and false are also
+	 *   accepted, and a checkbox left out is not ticked.
 	 * @return {Object} Output name => { raw: number|null, value: number|null, range: number|null, error: string|null }.
 	 */
 	compute( inputVariables ) {
@@ -265,7 +306,7 @@ class Calculator {
 
 		const failures = [];
 		this.definition.tests.forEach( ( test, i ) => {
-			const results = this.compute( this.getVariablesForTest( test.inputs ) );
+			const results = this.compute( this.getVariables( test.inputs ) );
 			Object.keys( test.expect ).forEach( ( name ) => {
 				const expected = expression.round( Calculator.toNumber( test.expect[ name ] ), decimals[ name ] );
 				const actual = results[ name ].value;

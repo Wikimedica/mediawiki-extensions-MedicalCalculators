@@ -107,7 +107,7 @@ class Calculator {
 				$visible[$name] = true;
 				continue;
 			}
-			$value = $variables[$name] ?? null;
+			$value = self::toPoints( $input, $variables[$name] ?? null );
 
 			$shown = true;
 			if ( $this->conditions[$i] !== null ) {
@@ -167,12 +167,33 @@ class Calculator {
 				if ( $filled ) {
 					foreach ( $inputs as $input ) {
 						$value = $values[$input['name']][$row] ?? null;
-						$rows[$input['name']][] = $input['type'] === 'boolean' ? (float)$value : $value;
+						$rows[$input['name']][] = $input['type'] === 'boolean'
+							? (float)self::toPoints( $input, $value ) : $value;
 					}
 				}
 			}
 		}
 		return $rows;
+	}
+
+	/**
+	 * The value of a checkbox: true is worth the points of the checkbox,
+	 * false nothing, and a checkbox left out is not ticked. Any other value
+	 * is returned as it is: the browser already gives the points of a ticked
+	 * checkbox.
+	 *
+	 * @param array $input
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	private static function toPoints( array $input, $value ) {
+		if ( $input['type'] !== 'boolean' ) {
+			return $value;
+		}
+		if ( $value === null || $value === false ) {
+			return 0.0;
+		}
+		return $value === true ? (float)$input['points'] : $value;
 	}
 
 	/**
@@ -190,16 +211,18 @@ class Calculator {
 	}
 
 	/**
-	 * Turn the input values of a test case into variables.
+	 * Turn plain input values into the variables compute() takes.
 	 *
-	 * In a test, a boolean input is given as 1 (checked) or 0, a choice input
-	 * as the points of the selected option and a number in its canonical unit.
-	 * A boolean left out is unchecked; anything else left out has no value.
+	 * This is how a program outside the wiki gives values, and how the
+	 * embedded tests do: a checkbox as true or 1 (ticked) and false or 0, a
+	 * choice as the points of the selected option, a number in its canonical
+	 * unit. A checkbox left out is not ticked; anything else left out has no
+	 * value.
 	 *
-	 * @param array<string,float|int> $inputs
+	 * @param array<string,mixed> $inputs
 	 * @return array<string,float|null>
 	 */
-	public function getVariablesForTest( array $inputs ): array {
+	public function getVariables( array $inputs ): array {
 		$variables = [];
 		foreach ( $this->definition['inputs'] as $input ) {
 			$value = $inputs[$input['name']] ?? null;
@@ -217,14 +240,26 @@ class Calculator {
 				$variables[$input['name']] = $value === null ? null : (float)$value;
 			}
 		}
-		// The day the test is deemed to run on.
+		// The date of the day, for the formulas that use it: the caller gives
+		// it, and a test the day it is deemed to run on.
 		$variables[ExpressionParser::TODAY] = $inputs[ExpressionParser::TODAY] ?? null;
 		return $variables;
 	}
 
 	/**
-	 * @param array<string,float|null> $variables One entry per input; null
-	 *   when the input has no value.
+	 * @deprecated since 0.5.1; use getVariables().
+	 * @param array<string,mixed> $inputs
+	 * @return array<string,float|null>
+	 */
+	public function getVariablesForTest( array $inputs ): array {
+		return $this->getVariables( $inputs );
+	}
+
+	/**
+	 * @param array<string,float|bool|null> $variables One entry per input; null
+	 *   when the input has no value. See getVariables() to build it from plain
+	 *   values. A checkbox is worth its points when ticked and 0 otherwise;
+	 *   true and false are also accepted, and a checkbox left out is not ticked.
 	 * @return array<string,array> For each output name:
 	 *   - raw: float|null, unrounded value, null when it cannot be computed
 	 *   - value: float|null, value rounded to the output's decimals
@@ -282,7 +317,7 @@ class Calculator {
 
 		$failures = [];
 		foreach ( $this->definition['tests'] as $i => $test ) {
-			$results = $this->compute( $this->getVariablesForTest( $test['inputs'] ) );
+			$results = $this->compute( $this->getVariables( $test['inputs'] ) );
 			foreach ( $test['expect'] as $name => $expected ) {
 				$expected = ExpressionEvaluator::round( (float)$expected, $decimals[$name] );
 				$actual = $results[$name]['value'];

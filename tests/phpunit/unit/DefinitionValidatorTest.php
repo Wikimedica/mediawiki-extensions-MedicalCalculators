@@ -180,7 +180,7 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		[ $normalised ] = $this->validate( self::load( 'qtc-bazett' ) );
 		$calculator = new Calculator( $normalised );
 		$range = static function ( float $qt, int $female ) use ( $calculator ) {
-			$variables = $calculator->getVariablesForTest( [ 'qt' => $qt, 'hr' => 60, 'female' => $female ] );
+			$variables = $calculator->getVariables( [ 'qt' => $qt, 'hr' => 60, 'female' => $female ] );
 			return $calculator->compute( $variables )['qtc']['range'];
 		};
 
@@ -200,13 +200,35 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		[ $normalised ] = $this->validate( self::load( 'serum-osmolality' ) );
 		$calculator = new Calculator( $normalised );
 		$results = $calculator->compute(
-			$calculator->getVariablesForTest( [ 'na' => 140, 'glucose' => 5, 'urea' => 5 ] )
+			$calculator->getVariables( [ 'na' => 140, 'glucose' => 5, 'urea' => 5 ] )
 		);
 
 		$this->assertSame( 290.0, $results['osm']['value'], 'An output only needs the inputs it uses' );
 		$this->assertNull( $results['gap']['value'] );
 		$this->assertNull( $results['gap']['range'] );
 		$this->assertSame( 'missing-value', $results['gap']['error'] );
+	}
+
+	/**
+	 * A checkbox may be given as true or false, and a checkbox left out is
+	 * not ticked: programs outside the wiki need not know its points.
+	 */
+	public function testCheckboxGivenAsBoolean() {
+		[ $normalised ] = $this->validate( self::load( 'wells-pe' ) );
+		$calculator = new Calculator( $normalised );
+		$wells = static fn ( array $inputs ) => $calculator->compute( $inputs )['wells']['value'];
+
+		// Signs of DVT are worth 3 points, a heart rate above 100 1.5.
+		$this->assertSame( 4.5, $wells( [ 'dvt' => true, 'hr' => true ] ) );
+		$this->assertSame( 4.5, $wells( [ 'dvt' => 3.0, 'hr' => 1.5 ] ) );
+		$this->assertSame( 0.0, $wells( [ 'dvt' => false, 'hr' => false ] ) );
+		$this->assertSame( 3.0, $wells( [ 'dvt' => true ] ), 'A checkbox left out is not ticked' );
+		$this->assertSame( 4.5, $wells( $calculator->getVariables( [ 'dvt' => true, 'hr' => 1 ] ) ) );
+		$this->assertSame(
+			$calculator->getVariables( [ 'dvt' => 1 ] ),
+			$calculator->getVariablesForTest( [ 'dvt' => 1 ] ),
+			'The old name still works'
+		);
 	}
 
 	public function testBands() {

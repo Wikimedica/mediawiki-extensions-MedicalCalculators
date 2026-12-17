@@ -34,7 +34,7 @@ test( 'a wrong expectation is reported', () => {
 test( 'ranges follow the displayed value and may depend on an input', () => {
 	const calculator = new Calculator( load( 'qtc-bazett' ) );
 	const range = ( qt, female ) => calculator.compute(
-		calculator.getVariablesForTest( { qt: qt, hr: 60, female: female } )
+		calculator.getVariables( { qt: qt, hr: 60, female: female } )
 	).qtc.range;
 
 	assert.equal( range( 390, 0 ), 0 );
@@ -52,7 +52,7 @@ test( 'ranges follow the displayed value and may depend on an input', () => {
 test( 'an output only needs the inputs it uses', () => {
 	const calculator = new Calculator( load( 'serum-osmolality' ) );
 	const results = calculator.compute(
-		calculator.getVariablesForTest( { na: 140, glucose: 5, urea: 5 } )
+		calculator.getVariables( { na: 140, glucose: 5, urea: 5 } )
 	);
 
 	assert.equal( results.osm.value, 290 );
@@ -63,14 +63,14 @@ test( 'an output only needs the inputs it uses', () => {
 
 test( 'an unselected choice leaves a score without a value', () => {
 	const calculator = new Calculator( load( 'glasgow-coma-scale' ) );
-	const results = calculator.compute( calculator.getVariablesForTest( { eye: 4, verbal: 5 } ) );
+	const results = calculator.compute( calculator.getVariables( { eye: 4, verbal: 5 } ) );
 	assert.equal( results.gcs.value, null );
 } );
 
 test( 'a number with bands is worth the points of its band', () => {
 	const calculator = new Calculator( load( 'curb-65' ) );
 	const resolve = ( urea ) => calculator.resolveInputs(
-		calculator.getVariablesForTest( { urea: urea } )
+		calculator.getVariables( { urea: urea } )
 	);
 
 	assert.equal( resolve( 7 ).points.urea, 0 );
@@ -79,14 +79,14 @@ test( 'a number with bands is worth the points of its band', () => {
 	assert.equal( resolve( undefined ).points.urea, null );
 
 	// The score waits for every banded number, as it does for a choice.
-	const partial = calculator.compute( calculator.getVariablesForTest( { urea: 8, rr: 20 } ) );
+	const partial = calculator.compute( calculator.getVariables( { urea: 8, rr: 20 } ) );
 	assert.equal( partial.score.value, null );
 	assert.equal( partial.score.error, 'missing-value' );
 } );
 
 test( 'an input is shown only when its condition is true', () => {
 	const calculator = new Calculator( load( 'pecarn-head' ) );
-	const visible = ( inputs ) => calculator.resolveInputs( calculator.getVariablesForTest( inputs ) ).visible;
+	const visible = ( inputs ) => calculator.resolveInputs( calculator.getVariables( inputs ) ).visible;
 
 	// Nothing answered: the condition cannot be evaluated, the input stays hidden.
 	assert.equal( visible( {} ).hematoma, false );
@@ -96,13 +96,13 @@ test( 'an input is shown only when its condition is true', () => {
 	assert.equal( visible( { age: 2 } ).vomiting, true );
 
 	// What was ticked in an input that is hidden again counts for nothing.
-	const resolved = calculator.resolveInputs( calculator.getVariablesForTest( { age: 2, hematoma: 1 } ) );
+	const resolved = calculator.resolveInputs( calculator.getVariables( { age: 2, hematoma: 1 } ) );
 	assert.equal( resolved.variables.hematoma, 0 );
 } );
 
 test( 'a text output is the first range whose condition is true', () => {
 	const calculator = new Calculator( load( 'pecarn-head' ) );
-	const advice = ( inputs ) => calculator.compute( calculator.getVariablesForTest( inputs ) ).advice;
+	const advice = ( inputs ) => calculator.compute( calculator.getVariables( inputs ) ).advice;
 
 	assert.deepEqual( advice( { age: 2, vomiting: 1 } ), { raw: 2, value: 2, range: 1, error: null } );
 	assert.equal( advice( { age: 2 } ).range, 3 );
@@ -160,3 +160,31 @@ test( 'day numbers and dates convert both ways', () => {
 	assert.equal( expression.parseDate( '2024-2-9' ), null );
 } );
 
+
+test( 'a checkbox given as true or false is worth its points', () => {
+	const calculator = new Calculator( load( 'wells-pe' ) );
+	const wells = ( inputs ) => calculator.compute( inputs ).wells.value;
+
+	// Signs of DVT are worth 3 points, a heart rate above 100 1.5.
+	assert.equal( wells( { dvt: true, hr: true } ), 4.5 );
+	assert.equal( wells( { dvt: 3, hr: 1.5 } ), 4.5 );
+	assert.equal( wells( { dvt: false, hr: false } ), 0 );
+	assert.equal( wells( { dvt: true } ), 3, 'A checkbox left out is not ticked' );
+	assert.equal( wells( calculator.getVariables( { dvt: true, hr: 1 } ) ), 4.5 );
+	// The old name still works.
+	assert.deepEqual( calculator.getVariablesForTest( { dvt: 1 } ), calculator.getVariables( { dvt: 1 } ) );
+} );
+
+test( 'a repeated checkbox given as true is worth its points', () => {
+	const definition = {
+		schema: 1, id: 'x', title: { fr: 'x' },
+		inputs: [
+			{ name: 'big', type: 'boolean', points: 2, repeat: 'rows', label: { fr: 'x' } },
+			{ name: 'size', type: 'number', repeat: 'rows', label: { fr: 'x' }, units: [ { code: 'mm', factor: 1, offset: 0 } ] }
+		],
+		outputs: [ { name: 'total', type: 'number', formula: 'sum(big)', decimals: 0, label: { fr: 'x' } } ],
+		tests: []
+	};
+	const calculator = new Calculator( definition );
+	assert.equal( calculator.compute( { big: [ true, false, true ], size: [ 1, 2, 3 ] } ).total.value, 4 );
+} );

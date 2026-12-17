@@ -224,6 +224,31 @@ written: the rendered page and its raw wikitext are available from
 `action=parse` and `action=query`. Reading
 follows the read permission of the page.
 
+### Running a calculator outside the wiki
+
+Do not rewrite the formulas: reuse the engine. `engine.js` and
+`expression.js` depend on neither MediaWiki nor the page, and run as they are
+in Node or a browser (`includes/Calculator.php` is the same engine in PHP).
+
+```js
+const { Calculator } = require( './resources/ext.medicalCalculators/engine.js' );
+const calculator = new Calculator( definition ); // as served by the API
+if ( calculator.runTests().length === 0 ) {
+	const results = calculator.compute( calculator.getVariables( { weight: 70, height: 175 } ) );
+	// results.bmi: { raw: 22.857…, value: 22.9, range: 2, error: null }
+	// Its interpretation: definition.outputs[ 0 ].ranges[ 2 ].label
+}
+```
+
+- Do not use a calculator whose embedded tests fail: the page does not.
+- A checkbox is given as `true` or `false` (or 1 and 0), a choice as the
+  points of the selected option, a number in the first unit of the input, a
+  date as YYYY-MM-DD, the rows of a repeated group as one array per input.
+  A checkbox left out is not ticked; anything else left out has no value.
+- Formulas that use the date of the day need it as `today`.
+- An output that misses a value has `value: null` and an `error` code
+  (`missing-value`): show nothing rather than a number.
+
 ## Not there yet
 
 - Structured references.
