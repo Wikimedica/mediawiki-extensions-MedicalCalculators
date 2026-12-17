@@ -96,6 +96,16 @@ class ApiMedicalCalculator extends ApiBase {
 		// Keys of the definition include names chosen by authors (inputs and
 		// outputs in tests): keep them as they are in every format.
 		$this->preserveKeys( $definition );
+		// The values of a test are objects even when there are none ("nothing
+		// ticked gives 0"): an empty PHP array would come out as a list.
+		foreach ( $definition['tests'] ?? [] as &$test ) {
+			foreach ( [ 'inputs', 'expect' ] as $key ) {
+				if ( is_array( $test[$key] ?? null ) ) {
+					$test[$key][ApiResult::META_TYPE] = 'assoc';
+				}
+			}
+		}
+		unset( $test );
 
 		return [
 			'id' => $id,
