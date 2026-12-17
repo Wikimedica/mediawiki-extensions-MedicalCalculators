@@ -50,6 +50,7 @@
 	"medicalcalculators-error-expression": "Error in a calculator definition.\n* $1 - place in the definition\n* $2 - the expression\n* $3 - detail of the syntax error (in English)",
 	"medicalcalculators-error-expression-too-long": "Error in a calculator definition.\n* $1 - place in the definition\n* $2 - largest number of characters allowed",
 	"medicalcalculators-error-unknown-variable": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)\n* $2 - name of the property, or the offending value",
+	"medicalcalculators-error-zero-points-used": "Error in a calculator definition.\n* $1 - place of the checkbox (for example input2)\n* $2 - name of the checkbox\n* $3 - place of the first expression that uses it (for example output1)",
 	"medicalcalculators-error-no-points": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",
 	"medicalcalculators-error-no-visible-output": "Error in a calculator definition.",
 	"medicalcalculators-error-range-bounds": "Error in a calculator definition.\n* $1 - place in the definition (for example input2 or output1_range3)",

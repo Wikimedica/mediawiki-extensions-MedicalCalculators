@@ -71,6 +71,9 @@ class DefinitionValidator {
 	/** @var array<string,string> Name of each repeated input => name of its group. */
 	private array $repeated = [];
 
+	/** @var array<string,string> Name of each variable an expression uses => where it is first used. */
+	private array $used = [];
+
 	/** @var string|null Group of the input validated last. */
 	private ?string $lastRepeat = null;
 
@@ -89,6 +92,7 @@ class DefinitionValidator {
 		$this->errors = [];
 		$this->repeated = [];
 		$this->lastRepeat = null;
+		$this->used = [];
 
 		if ( !is_array( $definition ) || ( $definition && array_is_list( $definition ) ) ) {
 			return [ null, [ [ 'not-object' ] ] ];
@@ -136,6 +140,15 @@ class DefinitionValidator {
 		}
 		if ( $normalised['outputs'] && !array_filter( $normalised['outputs'], static fn ( $o ) => !$o['hidden'] ) ) {
 			$this->errors[] = [ 'no-visible-output' ];
+		}
+
+		// The variable of a checkbox is its points when it is ticked and 0
+		// otherwise. One worth 0 points is thus 0 either way: a formula or a
+		// condition that reads it would never see it ticked.
+		foreach ( $normalised['inputs'] as $i => $input ) {
+			if ( $input['type'] === 'boolean' && isset( $input['points'] ) && $input['points'] == 0 && isset( $this->used[$input['name']] ) ) {
+				$this->errors[] = [ 'zero-points-used', 'input' . ( $i + 1 ), $input['name'], $this->used[$input['name']] ];
+			}
 		}
 
 		$normalised['tests'] = [];
@@ -702,6 +715,7 @@ class DefinitionValidator {
 				$this->errors[] = [ 'unknown-variable', $where, $variable ];
 				$valid = false;
 			}
+			$this->used[$variable] ??= $where;
 		}
 		$lookupErrors = TableValidator::checkLookups( $where, $tree, $this->tables );
 		$this->errors = array_merge( $this->errors, $lookupErrors );

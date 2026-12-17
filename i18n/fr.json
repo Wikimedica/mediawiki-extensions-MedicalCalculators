@@ -50,6 +50,7 @@
 	"medicalcalculators-error-expression": "$1 : l'expression « $2 » est invalide ($3).",
 	"medicalcalculators-error-expression-too-long": "$1 : l'expression est trop longue (maximum : $2 caractères).",
 	"medicalcalculators-error-unknown-variable": "$1 : « $2 » n'est ni une entrée ni une sortie définie plus haut.",
+	"medicalcalculators-error-zero-points-used": "$1 : la case à cocher « $2 » vaut 0 point, mais $3 s'en sert dans une expression où elle vaudrait 0 cochée ou non. Donnez-lui des points non nuls (1 pour un simple oui/non).",
 	"medicalcalculators-error-no-points": "$1 : une sortie sans formule additionne les points des entrées à cocher ou à choix, mais le calculateur n'en a aucune.",
 	"medicalcalculators-error-no-visible-output": "Toutes les sorties sont masquées : au moins une doit être affichée.",
 	"medicalcalculators-error-range-bounds": "$1 : un intervalle ne peut avoir qu'une seule borne (max ou below).",

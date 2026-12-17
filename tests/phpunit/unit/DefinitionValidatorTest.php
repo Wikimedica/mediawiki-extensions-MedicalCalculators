@@ -426,4 +426,19 @@ class DefinitionValidatorTest extends MediaWikiUnitTestCase {
 		$broken['inputs'][1]['repeat'] = 'constructor';
 		$this->assertContains( [ 'invalid', 'input1', 'repeat' ], $this->validate( $broken )[1] );
 	}
+
+	public function testCheckboxWorthNothingCannotBeReadByAnExpression() {
+		// "female" is read by the bound of a range.
+		$broken = self::load( 'qtc-bazett' );
+		$broken['inputs'][2]['points'] = 0;
+		$this->assertContains(
+			[ 'zero-points-used', 'input3', 'female', 'output1_range2' ],
+			$this->validate( $broken )[1]
+		);
+
+		// A criterion worth nothing in a score that no expression reads is fine.
+		$fine = self::load( 'wells-pe' );
+		$fine['inputs'][0]['points'] = 0;
+		$this->assertNotContains( 'zero-points-used', $this->errorCodes( $fine ) );
+	}
 }
