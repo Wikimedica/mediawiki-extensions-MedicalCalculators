@@ -345,11 +345,13 @@ class Renderer {
 					// In a row, a list takes less room than radio buttons.
 					$options = Html::element( 'option', [ 'value' => '' ], '' );
 					foreach ( $input['options'] as $k => $option ) {
-						$options .= Html::element(
-							'option',
-							[ 'value' => $k ],
-							Sanitizer::stripAllTags( $this->inline( $option['label'] ) )
-						);
+						// An <option> only holds text. At this point a link is
+						// still a placeholder, in the form of a comment, that the
+						// parser resolves at the very end: it is resolved here,
+						// or its text would be removed with the tags.
+						$text = $this->inline( $option['label'] );
+						$this->parser->replaceLinkHolders( $text );
+						$options .= Html::element( 'option', [ 'value' => $k ], Sanitizer::stripAllTags( $text ) );
 					}
 					$html = Html::rawElement( 'label', [ 'class' => 'ext-medcalc-label', 'for' => $id ], $label )
 						. Html::rawElement(
