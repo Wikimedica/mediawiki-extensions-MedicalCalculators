@@ -18,7 +18,7 @@ use MediaWiki\Parser\Sanitizer;
  * The markup must not contain line breaks: it is returned to the parser as a
  * strip item, which is put back before the block-level pass, and a line
  * break would make that pass insert paragraphs in the form. Block texts
- * (description, notes) are the exception: they are deliberately put on their
+ * (description, notes, method) are the exception: they are deliberately put on their
  * own lines so that lists and paragraphs written by the author are rendered.
  */
 class Renderer {
@@ -117,7 +117,9 @@ class Renderer {
 			$parser->msg( 'medicalcalculators-nojs' )->text()
 		);
 
-		if ( isset( $definition['notes'] ) ) {
+		if ( isset( $definition['method'] ) ) {
+			$html .= $this->renderTabs( $definition );
+		} elseif ( isset( $definition['notes'] ) ) {
 			$html .= $this->block( 'ext-medcalc-notes', $definition['notes'] );
 		}
 
@@ -205,6 +207,65 @@ class Renderer {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The notes and the method, in tabs (Codex CSS-only tabs): the notes
+	 * first, when there are any, and the method.
+	 *
+	 * Every panel is shown until init.js turns the list into working tabs,
+	 * so that a reader without the script, or a printed page, keeps them all;
+	 * the tab list stays hidden until then.
+	 */
+	private function renderTabs( array $definition ): string {
+		$tabs = [];
+		if ( isset( $definition['notes'] ) ) {
+			$tabs['notes'] = $definition['notes'];
+		}
+		$tabs['method'] = $definition['method'];
+
+		$list = '';
+		$panels = '';
+		$first = true;
+		foreach ( $tabs as $name => $text ) {
+			$tabId = $this->idPrefix . 'tab-' . $name;
+			$panelId = $this->idPrefix . 'panel-' . $name;
+			$list .= Html::element(
+				'button',
+				[
+					'type' => 'button',
+					'class' => 'cdx-tabs__list__item',
+					'role' => 'tab',
+					'id' => $tabId,
+					'aria-controls' => $panelId,
+					'aria-selected' => $first ? 'true' : 'false',
+					'tabindex' => $first ? '0' : '-1',
+				],
+				// medicalcalculators-tab-notes, medicalcalculators-tab-method
+				$this->parser->msg( 'medicalcalculators-tab-' . $name )->text()
+			);
+			$panels .= Html::rawElement(
+				'section',
+				[
+					'class' => 'cdx-tab',
+					'role' => 'tabpanel',
+					'id' => $panelId,
+					'aria-labelledby' => $tabId,
+				],
+				$this->block( 'ext-medcalc-' . $name, $text )
+			);
+			$first = false;
+		}
+
+		return Html::rawElement(
+			'div',
+			[ 'class' => 'cdx-tabs ext-medcalc-tabs' ],
+			Html::rawElement(
+				'div',
+				[ 'class' => 'cdx-tabs__header' ],
+				Html::rawElement( 'div', [ 'class' => 'cdx-tabs__list', 'role' => 'tablist' ], $list )
+			) . Html::rawElement( 'div', [ 'class' => 'cdx-tabs__content' ], $panels )
+		);
 	}
 
 	/**

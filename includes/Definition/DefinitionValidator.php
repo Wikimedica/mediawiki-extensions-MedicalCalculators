@@ -48,7 +48,7 @@ class DefinitionValidator {
 	public const MAX_EXPRESSION_LENGTH = 1000;
 	public const MAX_ITEMS = [ 'inputs' => 100, 'outputs' => 50, 'tests' => 200 ];
 
-	private const ROOT_KEYS = [ 'schema', 'id', 'title', 'description', 'notes', 'references', 'tables', 'inputs', 'outputs', 'tests' ];
+	private const ROOT_KEYS = [ 'schema', 'id', 'title', 'description', 'notes', 'method', 'references', 'tables', 'inputs', 'outputs', 'tests' ];
 	private const INPUT_KEYS = [
 		'number' => [
 			'name', 'type', 'label', 'help', 'heading', 'showIf', 'repeat', 'codes', 'units', 'min', 'max', 'warnMin',
@@ -119,6 +119,7 @@ class DefinitionValidator {
 		$this->text( $normalised, $definition, 'definition', 'title', true );
 		$this->text( $normalised, $definition, 'definition', 'description', false );
 		$this->text( $normalised, $definition, 'definition', 'notes', false );
+		$this->text( $normalised, $definition, 'definition', 'method', false );
 		$this->text( $normalised, $definition, 'definition', 'references', false );
 
 		// Reference tables come first: any expression may consult them.

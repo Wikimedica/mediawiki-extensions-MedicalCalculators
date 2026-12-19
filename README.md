@@ -59,6 +59,13 @@ title and the citations join the reference list of the page, also when the
 calculator is transcluded elsewhere. A `<ref>` may be used in any other text
 too.
 
+`notes_fr` and `method_fr` are shown under the results, in two tabs:
+"Notes" (population, limits, elements of interpretation) and "Méthode", an
+optional statement of the formula or of the logic, for the reader who wants
+to know how the result is obtained. Without `method_fr` the notes are shown
+alone, without tabs. Without JavaScript, and in print, both are shown one
+after the other.
+
 `inputN_heading_fr` puts a heading above an input and starts a group: the
 inputs that follow belong to it, up to the next input with a heading. Use it
 to break a long list of criteria into parts.

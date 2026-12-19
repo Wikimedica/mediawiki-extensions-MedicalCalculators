@@ -10,6 +10,8 @@
 	"medicalcalculators-error-category": "Pages contenant un calculateur médical invalide",
 	"medicalcalculators-error-category-desc": "La page affiche un calculateur médical dont la définition comporte des erreurs.",
 	"medicalcalculators-nojs": "JavaScript est requis pour utiliser ce calculateur.",
+	"medicalcalculators-tab-notes": "Notes",
+	"medicalcalculators-tab-method": "Méthode",
 	"medicalcalculators-settings": "Préférences d'unités",
 	"medicalcalculators-settings-help": "Unités affichées par défaut dans tous les calculateurs. L'unité de chaque champ peut ensuite être changée individuellement.",
 	"medicalcalculators-settings-close": "Fermer",

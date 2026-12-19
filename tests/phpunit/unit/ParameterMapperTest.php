@@ -21,6 +21,7 @@ class ParameterMapperTest extends MediaWikiUnitTestCase {
 			'title_fr' => 'QT corrigé',
 			'title_en' => 'Corrected QT',
 			'notes_fr' => "* Une note\n* Une autre",
+			'method_fr' => 'QTc = QT / √(RR)',
 			'references_fr' => '<ref>Bazett, 1920.</ref>',
 			'input1_name' => 'qt',
 			'input1_label_fr' => 'Intervalle QT',
@@ -59,6 +60,7 @@ class ParameterMapperTest extends MediaWikiUnitTestCase {
 			'id' => 'qtc-bazett',
 			'title' => [ 'fr' => 'QT corrigé', 'en' => 'Corrected QT' ],
 			'notes' => [ 'fr' => "* Une note\n* Une autre" ],
+			'method' => [ 'fr' => 'QTc = QT / √(RR)' ],
 			'references' => [ 'fr' => '<ref>Bazett, 1920.</ref>' ],
 			'inputs' => [
 				[

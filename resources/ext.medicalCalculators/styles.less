@@ -36,6 +36,7 @@
 
 	&-description,
 	&-notes,
+	&-method,
 	&-help {
 		color: @color-subtle;
 		font-size: @font-size-small;
@@ -45,6 +46,39 @@
 		margin-top: @spacing-75;
 		padding-top: @spacing-50;
 		border-top: @border-subtle;
+	}
+
+	// Tabs of the notes and the method. The list only works with the script:
+	// until init.js sets it up, it is hidden and every panel is shown.
+	&-tabs {
+		margin-top: @spacing-75;
+
+		// Without the tab list, a rule still separates the panels from the results.
+		&:not( .ext-medcalc-tabs--ready ) {
+			border-top: @border-subtle;
+		}
+
+		.ext-medcalc-notes {
+			margin-top: 0;
+			border-top: 0;
+		}
+
+		.ext-medcalc-notes,
+		.ext-medcalc-method {
+			padding-top: @spacing-50;
+		}
+	}
+
+	// Nested in .ext-medcalc to outweigh the Codex rules on plain tabs, which
+	// give the header a white background and side margins.
+	.ext-medcalc-tabs.cdx-tabs > .cdx-tabs__header {
+		display: none;
+		margin: 0;
+		background-color: transparent;
+	}
+
+	.ext-medcalc-tabs--ready.cdx-tabs > .cdx-tabs__header {
+		display: flex;
 	}
 
 	// Gear button of the unit preferences, bottom right. It only works with
@@ -278,8 +312,14 @@
 		&-settings,
 		&-repeat-add,
 		&-repeat-remove,
-		&-nojs {
+		&-nojs,
+		.ext-medcalc-tabs.cdx-tabs > .cdx-tabs__header {
 			display: none;
+		}
+
+		// Every panel is printed, whichever tab is selected.
+		&-tabs .cdx-tab[ aria-hidden='true' ] {
+			display: block;
 		}
 	}
 }

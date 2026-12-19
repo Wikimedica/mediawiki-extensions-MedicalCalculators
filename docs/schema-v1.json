@@ -30,6 +30,11 @@
 			"$ref": "#/$defs/text"
 		},
 		"notes": {
+			"description": "Notes shown under the results: population, limits, elements of interpretation.",
+			"$ref": "#/$defs/text"
+		},
+		"method": {
+			"description": "Statement of the formula or of the logic of the calculator, for the reader who wants to know how the result is obtained. Shown in a tab next to the notes.",
 			"$ref": "#/$defs/text"
 		},
 		"references": {

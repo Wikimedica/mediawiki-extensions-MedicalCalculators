@@ -59,7 +59,8 @@ function forgetRemovedInstances() {
  */
 function disableRoot( root ) {
 	root.classList.add( 'ext-medcalc--disabled' );
-	root.querySelectorAll( 'input, select, button' ).forEach( ( control ) => {
+	// The tabs of the notes and the method stay usable: they only show text.
+	root.querySelectorAll( 'input, select, button:not([role="tab"])' ).forEach( ( control ) => {
 		control.disabled = true;
 	} );
 	const status = root.querySelector( '.ext-medcalc-status' );
@@ -67,6 +68,58 @@ function disableRoot( root ) {
 		status.textContent = mw.msg( 'medicalcalculators-self-test-failed' );
 		status.hidden = false;
 	}
+}
+
+/**
+ * Turn the tab list of the notes and the method into working tabs. Until
+ * then every panel is shown and the list is hidden, which is also how a
+ * reader without the script and a printed page see them.
+ *
+ * @param {HTMLElement} root Element with the ext-medcalc class.
+ */
+function setupTabs( root ) {
+	const container = root.querySelector( '.ext-medcalc-tabs' );
+	if ( !container ) {
+		return;
+	}
+	const tabs = Array.from( container.querySelectorAll( '[role="tab"]' ) );
+	const select = ( selected ) => {
+		tabs.forEach( ( tab ) => {
+			const isSelected = tab === selected;
+			tab.setAttribute( 'aria-selected', String( isSelected ) );
+			tab.tabIndex = isSelected ? 0 : -1;
+			container.querySelector( '#' + CSS.escape( tab.getAttribute( 'aria-controls' ) ) )
+				.setAttribute( 'aria-hidden', String( !isSelected ) );
+		} );
+	};
+
+	container.addEventListener( 'click', ( event ) => {
+		const tab = event.target.closest( '[role="tab"]' );
+		if ( tab ) {
+			select( tab );
+		}
+	} );
+	// Arrow keys, Home and End move between the tabs (WAI-ARIA tabs pattern).
+	container.addEventListener( 'keydown', ( event ) => {
+		const index = tabs.indexOf( event.target );
+		if ( index === -1 ) {
+			return;
+		}
+		const next = {
+			ArrowRight: tabs[ ( index + 1 ) % tabs.length ],
+			ArrowLeft: tabs[ ( index - 1 + tabs.length ) % tabs.length ],
+			Home: tabs[ 0 ],
+			End: tabs[ tabs.length - 1 ]
+		}[ event.key ];
+		if ( next ) {
+			event.preventDefault();
+			select( next );
+			next.focus();
+		}
+	} );
+
+	select( tabs[ 0 ] );
+	container.classList.add( 'ext-medcalc-tabs--ready' );
 }
 
 /** @type {HTMLDialogElement|null} The unit preferences dialog, shared by the calculators of the page. */
@@ -531,6 +584,7 @@ function init( $content ) {
 	$content.find( '.ext-medcalc' ).each( ( index, root ) => {
 		if ( !root.dataset.medcalcReady ) {
 			root.dataset.medcalcReady = '1';
+			setupTabs( root );
 			// A calculator that fails to start must not take the other
 			// calculators of the page down with it.
 			try {

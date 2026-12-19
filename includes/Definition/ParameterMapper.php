@@ -12,7 +12,7 @@ namespace MediaWiki\Extension\MedicalCalculators\Definition;
  *
  * Parameters (N and K are 1-based indexes; gaps are allowed):
  *
- *   id, title, description, notes, references
+ *   id, title, description, notes, method, references
  *   testN                        "a=1; b=2 => x=3; y=4"
  *
  *   inputN_name, inputN_type, inputN_label, inputN_help
@@ -60,7 +60,7 @@ class ParameterMapper {
 
 	/** Text parameters written without their language code. */
 	private const TEXT_WITHOUT_LANGUAGE =
-		'/^(?:title|description|notes|references|input[0-9]+_(?:label|help|heading|option[0-9]+_label)|output[0-9]+_(?:label|range[0-9]+_label))$/';
+		'/^(?:title|description|notes|method|references|input[0-9]+_(?:label|help|heading|option[0-9]+_label)|output[0-9]+_(?:label|range[0-9]+_label))$/';
 
 	/** A number written with a leading zero, which would stand for the same item as the one without. */
 	private const LEADING_ZERO = '/(?:^|_)(?:input|output|test|table|band|option|range|unit)0[0-9]/';
@@ -97,7 +97,7 @@ class ParameterMapper {
 				$this->errors[] = [ 'param-language', $name, $name . '_' . $this->contentLanguage ];
 			} elseif ( $name === 'id' ) {
 				$definition['id'] = $value;
-			} elseif ( preg_match( '/^(title|description|notes|references)' . self::LANGUAGE_SUFFIX . '$/', $name, $m ) ) {
+			} elseif ( preg_match( '/^(title|description|notes|method|references)' . self::LANGUAGE_SUFFIX . '$/', $name, $m ) ) {
 				$definition[$m[1]][$m[2]] = $value;
 			} elseif ( preg_match( '/^test([0-9]+)$/', $name, $m ) ) {
 				$test = $this->parseTest( $name, $value );

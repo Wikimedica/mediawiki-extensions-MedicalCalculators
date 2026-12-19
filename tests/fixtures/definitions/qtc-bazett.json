@@ -8,6 +8,9 @@
 	"notes": {
 		"fr": "* Ne pas appliquer de correction si le rythme est de 60 bpm.\n* La formule de Bazett sous-corrige sous 60/min et surcorrige au-delà de 100/min."
 	},
+	"method": {
+		"fr": "QTc = QT / √(RR), où RR = 60 / fréquence cardiaque, en secondes."
+	},
 	"inputs": [
 		{
 			"name": "qt",
